@@ -36,6 +36,7 @@
       - python3               # base interpreter
       - python3-pytest        # testing framework
       - age                   # file encryption
+      - wl-clipboard          # wl-copy/wl-paste: Claude Code pastes images through them on Wayland
     state: present
   when: ansible_facts['distribution'] == 'Fedora'
 
@@ -68,6 +69,7 @@
       - python3               # base interpreter
       - python3-pytest        # testing framework
       - age                   # file encryption
+      - wl-clipboard          # wl-copy/wl-paste: Claude Code pastes images through them on Wayland
     state: present
     # Every other apt task here updates the cache first. Without it an empty or
     # stale cache fails the whole list on the first name it cannot resolve.
