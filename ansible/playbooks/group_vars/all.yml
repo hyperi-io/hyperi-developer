@@ -44,6 +44,15 @@ hyperi_release_min_age_days: 7
 hyperi_release_cooldown_exempt:
   - hyperi-io
 
+# Packages the weekly hyperi-update timer holds back, because upgrading them
+# under a running session breaks it. A manual hyperi-update upgrades them.
+hyperi_update_unattended_hold:
+  - code             # a running VS Code opens blank windows after an upgrade
+  - code-insiders
+  - slack-desktop    # Electron, same failure as VS Code
+  - docker-ce        # the upgrade restarts dockerd, stopping running containers
+  - containerd.io
+
 # The release-age rule as a process environment, for the scripts that look up
 # their own releases.
 hyperi_release_env:
