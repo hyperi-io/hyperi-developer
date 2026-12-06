@@ -24,10 +24,12 @@
 - name: Write the hyperi-update settings (Linux)
   ansible.builtin.copy:
     content: |
-      # Written by hyperi-developer from hyperi_release_min_age_days and
-      # hyperi_release_cooldown_exempt. HYPERI_* in the environment override it.
+      # Written by hyperi-developer from hyperi_release_min_age_days,
+      # hyperi_release_cooldown_exempt and hyperi_update_unattended_hold.
+      # HYPERI_* in the environment override it.
       HYPERI_RELEASE_MIN_AGE_DAYS={{ hyperi_release_min_age_days | quote }}
       HYPERI_RELEASE_COOLDOWN_EXEMPT={{ hyperi_release_cooldown_exempt | join(' ') | quote }}
+      HYPERI_UNATTENDED_HOLD={{ hyperi_update_unattended_hold | join(' ') | quote }}
     dest: /etc/default/hyperi-update
     owner: root
     group: root

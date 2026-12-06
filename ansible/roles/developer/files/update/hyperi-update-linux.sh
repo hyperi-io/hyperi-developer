@@ -31,6 +31,7 @@
 #
 # Run with:  hyperi-update                (confirms, then prompts once for sudo)
 #            hyperi-update --yes          (no confirmation — for scripts/Ansible)
+#            hyperi-update --unattended   (--yes, holding HYPERI_UNATTENDED_HOLD — the timer)
 #            hyperi-update --min-age DAYS (release-age cooldown, default 7)
 #            hyperi-update --help
 
@@ -69,6 +70,7 @@ export FNM_DIR="${FNM_DIR:-$HOME/.local/share/fnm}"
 export PATH="$HOME/.local/bin:$CARGO_BIN:/usr/local/go/bin:$HOME/go/bin:$HOME/.npm-global/bin:$PNPM_HOME:$PNPM_HOME/bin:$PATH"
 
 ASSUME_YES=0
+UNATTENDED=0
 
 # A GitHub release binary is refreshed to the newest release at least
 # RELEASE_MIN_AGE days old, so a compromised or broken release has time to be
@@ -78,13 +80,23 @@ ASSUME_YES=0
 RELEASE_CONF=/etc/default/hyperi-update
 env_min_age="${HYPERI_RELEASE_MIN_AGE_DAYS:-}"
 env_exempt="${HYPERI_RELEASE_COOLDOWN_EXEMPT:-}"
+env_hold_set="${HYPERI_UNATTENDED_HOLD+set}"
+env_hold="${HYPERI_UNATTENDED_HOLD-}"
 if [[ -r "$RELEASE_CONF" ]]; then
     # shellcheck source=/dev/null
     . "$RELEASE_CONF"
 fi
 RELEASE_MIN_AGE="${env_min_age:-${HYPERI_RELEASE_MIN_AGE_DAYS:-7}}"
 RELEASE_EXEMPT="${env_exempt:-${HYPERI_RELEASE_COOLDOWN_EXEMPT:-hyperi-io}}"
-unset env_min_age env_exempt
+
+# Packages --unattended never upgrades, as an upgrade under a running session
+# breaks it. Empty holds none. This list is the fallback for an unset one.
+if [[ -n "$env_hold_set" ]]; then
+    UNATTENDED_HOLD="$env_hold"
+else
+    UNATTENDED_HOLD="${HYPERI_UNATTENDED_HOLD-code code-insiders slack-desktop docker-ce containerd.io}"
+fi
+unset env_min_age env_exempt env_hold_set env_hold
 
 # A bad configured age falls back to the default rather than stopping an
 # unattended run. Reported once the output helpers exist.
@@ -104,6 +116,8 @@ Usage:
   hyperi-update                Confirm, then run all updates (prompts once for sudo).
   hyperi-update --yes          Skip the confirmation. Still prompts for sudo unless
                                you have a cached ticket or passwordless sudo.
+  hyperi-update --unattended   As --yes, and holds back the packages in
+                               HYPERI_UNATTENDED_HOLD (the timer's run).
   hyperi-update --min-age DAYS Refresh a release binary only to a GitHub release
                                at least DAYS old (default: HYPERI_RELEASE_MIN_AGE_DAYS,
                                then $RELEASE_CONF, then 7). 0 takes the newest.
@@ -115,6 +129,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         -h|--help)   usage; exit 0 ;;
         -y|--yes)    ASSUME_YES=1 ;;
+        --unattended) ASSUME_YES=1; UNATTENDED=1 ;;
         --min-age)   [[ $# -ge 2 ]] || { printf 'hyperi-update: --min-age needs a number of days\n' >&2; exit 2; }
                      flag_min_age="$2"; shift ;;
         --min-age=*) flag_min_age="${1#*=}" ;;
@@ -237,9 +252,21 @@ fi
 # never killed or deleted.
 SUDO_KEEPALIVE_PID=''
 GH_AUTH_HEADER=''
+APT_HELD=()
+
+# release_apt_holds : lift the holds this run placed, and only those.
+release_apt_holds() {
+    local pkg
+    for pkg in "${APT_HELD[@]}"; do
+        sudo -n apt-mark unhold "$pkg" >/dev/null 2>&1
+    done
+    APT_HELD=()
+}
+
 cleanup() {
     [[ -n "$SUDO_KEEPALIVE_PID" ]] && kill "$SUDO_KEEPALIVE_PID" 2>/dev/null
     [[ -n "$GH_AUTH_HEADER" ]] && rm -f "$GH_AUTH_HEADER"
+    release_apt_holds
     return 0
 }
 trap cleanup EXIT
@@ -289,12 +316,27 @@ wait_for_apt_lock() {
     return 0
 }
 
+HOLD_PKGS=()
+if [[ "$UNATTENDED" -eq 1 ]]; then
+    read -r -a HOLD_PKGS <<<"$UNATTENDED_HOLD"
+fi
+
 case "$PKG_MGR" in
     apt)
         section "APT — system packages"
         wait_for_apt_lock
         run "apt-get update"       sudo apt-get update
+        for pkg in "${HOLD_PKGS[@]}"; do
+            installed="$(dpkg-query -W -f='${Version}' "$pkg" 2>/dev/null)"
+            candidate="$(apt-cache policy "$pkg" 2>/dev/null | sed -n 's/^ *Candidate: //p')"
+            [[ -z "$installed" || "$installed" == "$candidate" ]] && continue
+            warn "$pkg $candidate held back on the unattended run: run hyperi-update to upgrade it"
+            # A hold the user placed is never lifted here.
+            [[ -n "$(apt-mark showhold "$pkg")" ]] && continue
+            sudo apt-mark hold "$pkg" >/dev/null && APT_HELD+=("$pkg")
+        done
         run "apt-get full-upgrade" sudo apt-get -y full-upgrade
+        release_apt_holds
         run "apt-get autoremove"   sudo apt-get -y autoremove
         run "apt-get autoclean"    sudo apt-get -y autoclean
         ;;
@@ -302,7 +344,15 @@ case "$PKG_MGR" in
         section "DNF — system packages"
         # --refresh forces metadata expiry, so a repo added minutes ago by the
         # installer is seen now rather than on dnf's next scheduled refresh.
-        run "dnf upgrade"    sudo dnf -y --refresh upgrade
+        dnf_excludes=()
+        for pkg in "${HOLD_PKGS[@]}"; do
+            rpm -q "$pkg" >/dev/null 2>&1 || continue
+            dnf_excludes+=("--exclude=$pkg")
+            # check-update exits 100 when an update is available.
+            sudo dnf -q --refresh check-update "$pkg" >/dev/null 2>&1
+            [[ $? -eq 100 ]] && warn "$pkg held back on the unattended run: run hyperi-update to upgrade it"
+        done
+        run "dnf upgrade"    sudo dnf -y --refresh upgrade "${dnf_excludes[@]}"
         run "dnf autoremove" sudo dnf -y autoremove
         # `clean packages`, not `clean all`: dropping the metadata too just
         # means re-downloading it on the next run for no benefit.

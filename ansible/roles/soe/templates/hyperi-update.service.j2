@@ -12,7 +12,8 @@ User={{ actual_user }}
 # exits 1 at the sudo check and updates nothing, the user-scoped tools included.
 # Tier-1 OS packages are also covered independently by unattended-upgrades /
 # dnf-automatic (security.yml).
-ExecStart=/usr/local/bin/hyperi-update --yes
+# `--unattended` is `--yes` plus holding hyperi_update_unattended_hold back.
+ExecStart=/usr/local/bin/hyperi-update --unattended
 # A unit gets no PAM session, so a CARGO_HOME or RUSTUP_HOME declared in
 # /etc/environment would otherwise never reach the cargo steps. `-`: the file
 # may be absent.
