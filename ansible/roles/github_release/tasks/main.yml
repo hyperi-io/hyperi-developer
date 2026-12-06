@@ -28,8 +28,12 @@
     github_release_cutoff: >-
       {{ '%Y-%m-%dT%H:%M:%SZ' | strftime(
          (now().timestamp() | int) - (github_release_min_age | int) * 86400, utc=true) }}
+    github_release_url: >-
+      https://api.github.com/repos/{{ github_release_repo }}/releases?per_page={{
+      github_release_page_size | default(30) }}
     github_release_ready: >-
-      {{ github_release_list.json | default([])
+      {{ (github_release_list_anon if github_release_list.status == 401 else github_release_list).json
+         | default([])
          | rejectattr('draft') | rejectattr('prerelease')
          | selectattr('published_at', 'string')
          | selectattr('published_at', 'le', github_release_cutoff)
@@ -45,13 +49,22 @@
 
     - name: List the releases of {{ github_release_repo }}
       ansible.builtin.uri:
-        url: >-
-          https://api.github.com/repos/{{ github_release_repo }}/releases?per_page={{
-          github_release_page_size | default(30) }}
+        url: "{{ github_release_url }}"
         return_content: true
         headers: "{{ hyperi_github_headers }}"
+        status_code: [200, 401]
       register: github_release_list
       check_mode: false
+
+    # A 401 is a token that expired or was revoked: a GitHub App token lasts an
+    # hour, which a long install outlives. The lookup works without one.
+    - name: List the releases without the rejected token for {{ github_release_repo }}
+      ansible.builtin.uri:
+        url: "{{ github_release_url }}"
+        return_content: true
+      register: github_release_list_anon
+      check_mode: false
+      when: github_release_list.status == 401
 
     # Sorted on the tag from its first digit, because version_sort cannot compare
     # a tag with a leading v against one without.
