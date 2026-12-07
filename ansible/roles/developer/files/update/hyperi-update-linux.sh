@@ -271,10 +271,12 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# api.github.com allows 60 anonymous requests an hour per IP, so a token in the
-# environment is sent when there is one. It goes to curl from a 0600 file rather
-# than argv, and stops being exported so no child process inherits it.
+# api.github.com allows 60 anonymous requests an hour per IP, so the env token or
+# gh's login goes to curl from a 0600 file, never argv or a child's environment.
 gh_token="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
+if [[ -z "$gh_token" ]] && command -v gh >/dev/null 2>&1; then
+    gh_token="$(gh auth token 2>/dev/null || true)"
+fi
 if [[ -n "$gh_token" ]]; then
     GH_AUTH_HEADER="$(mktemp)"
     printf 'Authorization: Bearer %s\n' "$gh_token" >"$GH_AUTH_HEADER"
