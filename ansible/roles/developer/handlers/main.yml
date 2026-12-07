@@ -7,6 +7,17 @@
       IMPORTANT: Log out and back in for Docker group membership to take effect.
       You can then run Docker commands without sudo.
 
+# Handlers run in file order: docker needs containerd up on its new root first.
+- name: Restart containerd on its new root
+  ansible.builtin.systemd:
+    name: containerd
+    state: restarted
+
+- name: Restart docker on its new root
+  ansible.builtin.systemd:
+    name: docker
+    state: restarted
+
 - name: update desktop database
   ansible.builtin.command:
     cmd: update-desktop-database /usr/share/applications

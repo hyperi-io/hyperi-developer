@@ -227,6 +227,120 @@
   when: ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
 
 # ============================================================================
+# Linux -- docker and containerd roots on the cache volume
+# ============================================================================
+
+# The package starts both daemons on their default roots, so the move happens
+# here, and only while they hold nothing a new root would orphan.
+- name: Move the docker and containerd roots onto the cache volume
+  when:
+    - developer_cache_root | length > 0
+    - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
+  block:
+    - name: Read docker's root and what it holds
+      ansible.builtin.command:
+        cmd: "docker info --format {% raw %}'{{.DockerRootDir}} {{.Images}} {{.Containers}}'{% endraw %}"
+      register: developer_docker_info
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: List docker volumes
+      ansible.builtin.command:
+        cmd: docker volume ls --quiet
+      register: developer_docker_volumes
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read containerd's effective config
+      ansible.builtin.command:
+        cmd: containerd config dump
+      register: developer_containerd_dump
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Work out where the roots are
+      ansible.builtin.set_fact:
+        developer_docker_root_target: "{{ developer_cache_root }}/docker"
+        developer_containerd_root_target: "{{ developer_cache_root }}/containerd"
+        developer_docker_state: "{{ developer_docker_info.stdout.split() if developer_docker_info.rc == 0 else [] }}"
+        # The dump quotes with ' or " depending on the containerd version.
+        developer_containerd_root: >-
+          {{ developer_containerd_dump.stdout_lines | default([])
+             | select('match', 'root = ') | first | default('')
+             | replace('root = ', '') | replace('"', '') | replace("'", '') }}
+
+    - name: Decide whether the roots can move
+      ansible.builtin.set_fact:
+        developer_docker_roots_moved: >-
+          {{ developer_docker_state[0] | default('') == developer_docker_root_target
+             and developer_containerd_root == developer_containerd_root_target }}
+        developer_docker_roots_empty: >-
+          {{ developer_docker_state[1:] == ['0', '0']
+             and developer_docker_volumes.stdout | trim | length == 0 }}
+
+    - name: Warn that docker data blocks the move
+      ansible.builtin.debug:
+        msg: >-
+          docker ({{ developer_docker_state[0] | default('unreadable') }}) or
+          containerd ({{ developer_containerd_root | default('unreadable', true) }})
+          is not on {{ developer_cache_root }} and holds images, containers or
+          volumes, so neither root was moved. Stop docker and containerd, move
+          both roots by hand, then re-run.
+      when:
+        - not developer_docker_roots_moved | bool
+        - not developer_docker_roots_empty | bool
+
+    - name: Point docker and containerd at the cache volume
+      when: developer_docker_roots_moved | bool or developer_docker_roots_empty | bool
+      block:
+        - name: Read the docker daemon config
+          ansible.builtin.slurp:
+            src: /etc/docker/daemon.json
+          register: developer_daemon_json_raw
+          failed_when: false
+
+        - name: Parse the docker daemon config
+          ansible.builtin.set_fact:
+            developer_daemon_json: >-
+              {{ developer_daemon_json_raw.content | b64decode | from_json
+                 if developer_daemon_json_raw.content is defined else {} }}
+
+        # Merged, because daemon.json holds the address pools and log limits
+        # too. Written only when data-root differs, so a converge never
+        # restarts docker under a running build for formatting alone.
+        - name: Set docker's data-root
+          ansible.builtin.copy:
+            content: "{{ developer_daemon_json | combine({'data-root': developer_docker_root_target}) | to_nice_json }}\n"
+            dest: /etc/docker/daemon.json
+            owner: root
+            group: root
+            mode: '0644'
+          when: developer_daemon_json['data-root'] | default('') != developer_docker_root_target
+          notify: Restart docker on its new root
+
+        # A top-level key, so it goes above the first table when absent.
+        - name: Set containerd's root
+          ansible.builtin.lineinfile:
+            path: /etc/containerd/config.toml
+            regexp: '^#?\s*root\s*='
+            line: 'root = "{{ developer_containerd_root_target }}"'
+            insertbefore: BOF
+            create: true
+            owner: root
+            group: root
+            mode: '0644'
+          notify:
+            - Restart containerd on its new root
+            - Restart docker on its new root
+
+# meta ignores `when`, so this sits outside the block.
+- name: Restart the daemons on their new roots before anything uses docker
+  ansible.builtin.meta: flush_handlers
+
+# ============================================================================
 # Verification
 # ============================================================================
 

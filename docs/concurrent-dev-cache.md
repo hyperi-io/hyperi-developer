@@ -117,7 +117,7 @@ outside the cache root, so a mis-set `build-dir` cannot walk a home directory.
 And a guarded run that cannot reach the target says so and names the
 self-capping caches it can see, rather than hunting for more to delete.
 
-`rust_cache_root` selects the volume, empty meaning the platform cache directory.
+`rust_cache_root` selects the volume and follows `developer_cache_root`.
 A host-specific value needs somewhere to live: passed on a command line it is
 lost at the next converge, which is the same failure as a cargo config written
 where nothing reads it. The playbook loads `local-config/vars.yml` when it

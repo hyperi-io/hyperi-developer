@@ -48,6 +48,16 @@
   # also makes a raw `--tags developer` safe.
   when: "'removals' in ansible_run_tags or 'soe' in ansible_run_tags"
 
+- name: Lay out the cache volume
+  ansible.builtin.include_tasks:
+    file: cache_root.yml
+    apply:
+      tags: ['developer', 'cache_root']
+  tags: ['developer', 'cache_root']
+  when:
+    - developer_cache_root | length > 0
+    - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
+
 - name: Install Docker
   ansible.builtin.include_tasks:
     file: docker.yml
