@@ -1,0 +1,6 @@
+---
+- name: Regenerate the GRUB configuration
+  ansible.builtin.command:
+    argv: [update-grub]
+  become: true
+  changed_when: true

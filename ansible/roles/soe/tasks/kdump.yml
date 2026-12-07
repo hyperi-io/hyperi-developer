@@ -1,0 +1,61 @@
+---
+# Turn kdump off and give back the memory its crash kernel reserves at boot
+# (512M to 4G, scaled to RAM). The package stays: ubuntu-desktop-minimal
+# depends on kdump-tools, and removing that metapackage orphans the desktop.
+
+- name: Check whether kdump-tools is installed
+  ansible.builtin.stat:
+    path: /etc/default/kdump-tools
+  register: soe_kdump_defaults
+
+- name: Disable kdump and its crash kernel reservation
+  when: soe_kdump_defaults.stat.exists
+  become: true
+  block:
+    - name: Turn kdump off
+      ansible.builtin.lineinfile:
+        path: /etc/default/kdump-tools
+        regexp: '^USE_KDUMP='
+        line: 'USE_KDUMP=0'
+
+    - name: Disable the kdump-tools service
+      ansible.builtin.systemd:
+        name: kdump-tools
+        enabled: false
+
+    # Sorts after kdump-tools.cfg, which appends crashkernel= to the same variable.
+    - name: Strip crashkernel from the kernel command line
+      ansible.builtin.copy:
+        dest: /etc/default/grub.d/zz-hyperi-no-crashkernel.cfg
+        content: |
+          # Managed by hyperi-developer (soe). Drops the kdump-tools crashkernel reservation.
+          GRUB_CMDLINE_LINUX_DEFAULT="$(echo "$GRUB_CMDLINE_LINUX_DEFAULT" | sed -E 's/(^| )crashkernel=[^ ]*//g')"
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Regenerate the GRUB configuration
+
+    - name: Find kernel crash dumps
+      ansible.builtin.find:
+        paths: /var/crash
+        file_type: directory
+        patterns: '^[0-9]{12}$'
+        use_regex: true
+      register: soe_kdump_dumps
+
+    - name: Remove kernel crash dumps
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ soe_kdump_dumps.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+
+  rescue:
+    - name: Record that kdump was not disabled
+      # noqa: var-naming[no-role-prefix] -- deploy_warnings is the shared accumulator
+      ansible.builtin.set_fact:
+        deploy_warnings: >-
+          {{ deploy_warnings | default([])
+             + ['kdump: ' ~ (ansible_failed_task.name | default('unknown task'))
+                ~ ' -- ' ~ (ansible_failed_result.msg | default('no message'))] }}
