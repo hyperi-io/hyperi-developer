@@ -4,8 +4,8 @@
 # each release manifest, checked before the key is trusted.
 soe_claude_key_url: https://downloads.claude.ai/keys/claude-code.asc
 soe_claude_key_fingerprint: 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE  # gitleaks:allow -- public key fingerprint
-# `stable` can lag a just-launched model by about a week; set `latest` to follow every release.
-soe_claude_channel: stable
+# `latest` follows every release. `stable` lags about a week, which can miss a just-launched model.
+soe_claude_channel: latest
 soe_claude_release_url: https://downloads.claude.ai/claude-code-releases
 
 # ============================================================================
