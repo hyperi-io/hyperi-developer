@@ -490,10 +490,13 @@ fi
 
 # Check for sudo access
 print_info "Verifying sudo access..."
+SUDO_PASSWORD=""
 if ! sudo -n true 2>/dev/null; then
     print_warning "Passwordless sudo not configured"
-    print_info "You will be prompted for your password when needed"
-    sudo -v || {
+    # sudo caches a password for this terminal only, so Ansible's become is handed it below.
+    read -r -s -p "[sudo] password for $(id -un): " SUDO_PASSWORD </dev/tty
+    printf '\n'
+    printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' -v 2>/dev/null || {
         print_error "Sudo access required"
         exit 1
     }
@@ -640,6 +643,14 @@ fi
 
 print_info "User-level settings will be applied for: $TARGET_USERS"
 
+# An extra-vars file in the 0700 temp dir keeps the password off the command line.
+BECOME_VARS_FILE=""
+if [[ -n "$SUDO_PASSWORD" ]]; then
+    BECOME_VARS_FILE="$TEMP_ANSIBLE_DIR/become.json"
+    printf '%s\n' "$SUDO_PASSWORD" | (umask 077 && python3 -c 'import json, sys; print(json.dumps({"ansible_become_password": sys.stdin.readline().rstrip("\n")}))' >"$BECOME_VARS_FILE")
+    unset SUDO_PASSWORD
+fi
+
 # One pass per user rather than a loop inside the roles: the system-wide tasks
 # are idempotent and no-op on later passes, and nothing user-scoped can be
 # silently missed the way a forgotten loop or tag would miss it.
@@ -656,6 +667,7 @@ for target_user in $TARGET_USERS; do
         $ANSIBLE_TAGS \
         $ANSIBLE_SKIP_TAGS_ARG \
         $ANSIBLE_EXTRA_VARS \
+        ${BECOME_VARS_FILE:+-e "@$BECOME_VARS_FILE"} \
         -e "hyperi_target_user=$target_user"; then
         print_error "Ansible playbook failed for $target_user"
         exit 1
