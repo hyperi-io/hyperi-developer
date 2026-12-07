@@ -39,10 +39,10 @@ YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
 # Output functions
-print_error() { echo -e "${RED}[ERROR]${NC} $1" >&2; }
-print_success() { echo -e "${GREEN}[OK]${NC} $1"; }
-print_info() { echo -e "[INFO] $1"; }
-print_warning() { echo -e "${YELLOW}[WARN]${NC} $1"; }
+print_error() { printf '%b[ERROR]%b %s\n' "${RED}" "${NC}" "$1" >&2; }
+print_success() { printf '%b[OK]%b %s\n' "${GREEN}" "${NC}" "$1"; }
+print_info() { printf '[INFO] %s\n' "$1"; }
+print_warning() { printf '%b[WARN]%b %s\n' "${YELLOW}" "${NC}" "$1"; }
 
 show_help() {
     cat << 'EOF'
@@ -528,8 +528,8 @@ case "$OS_FAMILY" in
                 print_error "Failed to install Python 3 or curl"
                 exit 1
             }
-        elif ! python3 -m venv --help &>/dev/null; then
-            # Python exists but venv module missing
+        elif ! python3 -c 'import ensurepip' > /dev/null 2>&1; then
+            # `venv --help` succeeds without python3-venv, then venv creation fails at ensurepip.
             sudo apt-get update -qq
             sudo apt-get install -y python3-venv || {
                 print_error "Failed to install python3-venv"
