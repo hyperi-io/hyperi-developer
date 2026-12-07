@@ -114,10 +114,17 @@ install_app() {
 
     rm -rf "$app"
     local tmp; tmp=$(mktemp -d)
+    # A fresh Terminal launch opens its own window, so the script runs in that one.
     cat > "$tmp/run.applescript" <<EOF
+set wasRunning to application "Terminal" is running
 tell application "Terminal"
+	if wasRunning then
+		do script "exec " & quoted form of "$SELF"
+	else
+		reopen
+		do script "exec " & quoted form of "$SELF" in window 1
+	end if
 	activate
-	do script "exec " & quoted form of "$SELF"
 end tell
 EOF
     if ! osacompile -o "$app" "$tmp/run.applescript"; then
@@ -180,12 +187,15 @@ fi
 # without a password until the run exits, when the trap removes it.
 SUDOERS_DROPIN=/etc/sudoers.d/zz-hyperi-update
 section "Authenticating (sudo)"
+# A run killed before its trap fired leaves the drop-in, which would pass as passwordless.
+[[ -e "$SUDOERS_DROPIN" ]] && sudo -n rm -f "$SUDOERS_DROPIN"
 # -k ignores a cached ticket, so only a standing NOPASSWD rule passes the first test.
 if sudo -k -n true 2>/dev/null; then
     ok "sudo authenticated (passwordless)"
 elif sudo -n true 2>/dev/null || { [[ -t 0 ]] && sudo -v; }; then
     trap 'sudo -n rm -f "$SUDOERS_DROPIN"' EXIT
-    trap 'exit 130' INT TERM
+    # Closing the Terminal window sends HUP.
+    trap 'exit 130' INT TERM HUP
     dropin_tmp="$(mktemp)"
     printf '%s ALL=(ALL) NOPASSWD: ALL\n' "$(id -un)" >"$dropin_tmp"
     if sudo visudo -cqf "$dropin_tmp" &&
@@ -208,12 +218,62 @@ if have brew; then
     # app triggers the macOS Gatekeeper prompt on first launch.
     export HOMEBREW_CASK_OPTS="--no-quarantine"
     export HOMEBREW_NO_ENV_HINTS=1
+    # Homebrew 7 confirms every upgrade unless this is set.
+    (( ASSUME_YES )) && export HOMEBREW_NO_ASK=1
     run "brew update"       brew update
     run "brew upgrade"      brew upgrade
     # Casks that self-update report no version to brew; --greedy catches them.
     run "brew upgrade --cask --greedy" brew upgrade --cask --greedy
     run "brew autoremove"   brew autoremove
     run "brew cleanup"      brew cleanup --prune=all
+else
+    skip "Homebrew not installed"
+fi
+
+# --- In-app updaters --------------------------------------------------------
+# An app that updates itself under brew leaves brew's record pointing at files it replaced.
+section "In-app updaters (brew-managed apps)"
+if have brew; then
+    brew info --cask --installed --json=v2 2>/dev/null | python3 -c '
+import json, sys
+for cask in json.load(sys.stdin)["casks"]:
+    for art in cask.get("artifacts", []):
+        for app in art.get("app", []) if isinstance(art, dict) else []:
+            if isinstance(app, str):
+                print(app)
+' | while IFS= read -r app; do
+        [[ -d "/Applications/$app/Contents/Frameworks/Sparkle.framework" ]] || continue
+        bundle_id="$(defaults read "/Applications/$app/Contents/Info" CFBundleIdentifier 2>/dev/null)" || continue
+        defaults write "$bundle_id" SUEnableAutomaticChecks -bool false 2>/dev/null
+        defaults write "$bundle_id" SUAutomaticallyUpdate -bool false 2>/dev/null
+        # Sandboxed apps refuse the write, and some running apps rewrite it from their own setting.
+        if [[ "$(defaults read "$bundle_id" SUEnableAutomaticChecks 2>/dev/null)" == 0 ]]; then
+            ok "$app: update checks off"
+        else
+            skip "$app keeps its own update setting: turn off automatic updates in the app"
+        fi
+    done
+    vscode_settings="$HOME/Library/Application Support/Code/User/settings.json"
+    if [[ -f "$vscode_settings" ]]; then
+        if python3 - "$vscode_settings" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+with open(path, encoding="utf-8") as fh:
+    settings = json.load(fh)
+if settings.get("update.mode") != "none":
+    settings["update.mode"] = "none"
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(settings, fh, indent=4, ensure_ascii=False)
+        fh.write("\n")
+PY
+        then
+            ok "VS Code: update.mode none"
+        else
+            skip "VS Code settings.json is not plain JSON, so set \"update.mode\": \"none\" by hand"
+        fi
+    fi
 else
     skip "Homebrew not installed"
 fi
