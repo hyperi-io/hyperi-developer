@@ -586,7 +586,7 @@
 # tested and a semver-compatible upstream release can break one box and not
 # the next. These compile from source, so a cold box pays for it once.
 #
-# cargo-deny carries a pin today, so every other entry falls through to latest.
+# No entry is pinned, so each installs the latest release.
 - name: Install the cargo tool set
   ansible.builtin.command:
     cmd: cargo install {{ item.crate }} --locked
@@ -599,6 +599,8 @@
     - {crate: cargo-machete, bin: cargo-machete}
     # Breaking API changes, before a library release fans out to its consumers.
     - {crate: cargo-semver-checks, bin: cargo-semver-checks}
+    # Dependencies behind their latest release, including ones Cargo.toml pins below it.
+    - {crate: cargo-outdated, bin: cargo-outdated}
   loop_control:
     label: "{{ item.crate }}"
   environment: "{{ cargo_env }}"

@@ -73,3 +73,11 @@
       tags: ['developer-gui', 'ghostty']
   tags: ['developer-gui', 'ghostty']
   when: has_gnome | default(false) or ansible_facts['distribution'] == 'MacOSX'
+
+- name: Install Pinta (image editor)
+  ansible.builtin.include_tasks:
+    file: pinta.yml
+    apply:
+      tags: ['developer-gui', 'pinta']
+  tags: ['developer-gui', 'pinta']
+  when: has_gnome | default(false) or ansible_facts['distribution'] == 'MacOSX'

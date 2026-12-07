@@ -533,7 +533,7 @@ else
 fi
 
 # --- npm and pnpm global tools ---------------------------------------------
-# npm itself, pnpm, semantic-release, maid and wrangler are npm globals, and
+# npm itself, pnpm, semantic-release and wrangler are npm globals, and
 # eslint, prettier, typescript and tsx are pnpm globals.
 NPM_BEFORE="$(date -u -d "$RELEASE_MIN_AGE days ago" +%F)"
 section "npm global tools"
@@ -868,16 +868,16 @@ record() {
 # <dir>/asset. Fails when the archive does not hold <member> as a regular file,
 # so a symlink member cannot point the install at a file outside the archive.
 unpack() {
-    local out="$2/out"
+    local out="$2/out" bin="$2/out/$3"
     [[ "$1" == raw ]] && { printf '%s' "$2/asset"; return 0; }
     mkdir -p "$out"
     case "$1" in
-        tar)        tar -xzf "$2/asset" -C "$out" "$3" ;;
-        tar-nested) tar -xzf "$2/asset" -C "$out" --strip-components=1 --wildcards "*/$3" ;;
+        tar)        tar -xf "$2/asset" -C "$out" "$3" ;;
+        tar-nested) tar -xf "$2/asset" -C "$out" --strip-components=1 --wildcards "*/$3" ;;
         zip)        unzip -q -o "$2/asset" "$3" -d "$out" ;;
         *)          return 1 ;;
     esac >/dev/null 2>&1 || return 1
-    [[ ! -L "$out/$3" && -f "$out/$3" && -s "$out/$3" ]] && printf '%s' "$out/$3"
+    [[ ! -L "$bin" && -f "$bin" && -s "$bin" ]] && printf '%s' "$bin"
 }
 
 # place <dir> <name> <file> : install <file> as <dir>/<name> by renaming a
@@ -908,8 +908,8 @@ fill() {
 #   --digest SHA256    the asset's digest, already known to the caller
 #   --sums TEMPLATE    checksum file to use where the release publishes no digest
 #   --arch TOKEN       this machine's arch as the asset spells it (default: amd64/arm64)
-#   --format FORMAT    raw (default), tar (members at the archive root),
-#                      tar-nested (members one directory down) or zip
+#   --format FORMAT    raw (default), tar (members at the root), tar-nested
+#                      (one directory down) or zip
 #   --dest DIR         where the binary lives (default /usr/local/bin, as root),
 #                      any other directory is the invoking user's own
 # Templates take {REPO} {TAG} {VER} {ARCH} {ASSET}, where {VER} is the tag
@@ -1109,6 +1109,27 @@ if [[ -n "$ARCH_DEB" ]]; then
         --format tar lazygit "lazygit_{VER}_linux_{ARCH}.tar.gz"
     refetch --repo rhysd/actionlint --sums "$GH_DL/actionlint_{VER}_checksums.txt" --format tar \
         actionlint "actionlint_{VER}_linux_{ARCH}.tar.gz"
+    refetch --repo sibprogrammer/xq --format tar xq "xq_{VER}_linux_{ARCH}.tar.gz"
+    refetch --repo TomWright/dasel dasel "dasel_linux_{ARCH}"
+    refetch --repo oras-project/oras --format tar oras "oras_{VER}_linux_{ARCH}.tar.gz"
+    refetch --repo terraform-linters/tflint --format zip tflint "tflint_linux_{ARCH}.zip"
+    refetch --repo getsops/sops sops "sops-{TAG}.linux.{ARCH}"
+    refetch --repo zizmorcore/zizmor --arch "$ARCH_UNAME" --format tar zizmor \
+        "zizmor-{ARCH}-unknown-linux-gnu.tar.gz"
+    refetch --repo suzuki-shunsuke/pinact --format tar pinact "pinact_linux_{ARCH}.tar.gz"
+    refetch --repo ast-grep/ast-grep --arch "$ARCH_UNAME" --format zip ast-grep \
+        "app-{ARCH}-unknown-linux-gnu.zip"
+    refetch --repo casey/just --arch "$ARCH_UNAME" --format tar just \
+        "just-{VER}-{ARCH}-unknown-linux-musl.tar.gz"
+    refetch --repo sharkdp/hyperfine --arch "$ARCH_UNAME" --format tar-nested hyperfine \
+        "hyperfine-{TAG}-{ARCH}-unknown-linux-musl.tar.gz"
+    refetch --repo fullstorydev/grpcurl --arch "$ARCH_MIXED" --format tar grpcurl \
+        "grpcurl_{VER}_linux_{ARCH}.tar.gz"
+    refetch --repo bufbuild/buf --arch "$ARCH_UNAME" buf "buf-Linux-{ARCH}"
+    refetch --repo stern/stern --format tar stern "stern_{VER}_linux_{ARCH}.tar.gz"
+    refetch --repo direnv/direnv direnv "direnv.linux-{ARCH}"
+    refetch --repo watchexec/watchexec --arch "$ARCH_UNAME" --format tar-nested watchexec \
+        "watchexec-{VER}-{ARCH}-unknown-linux-musl.tar.xz"
     refetch --repo google/osv-scanner --sums "$GH_DL/osv-scanner_SHA256SUMS" osv-scanner \
         "osv-scanner_linux_{ARCH}"
     refetch --repo ByteNess/aws-vault --sums "$GH_DL/aws-vault_sha256_checksums.txt" \
@@ -1142,9 +1163,10 @@ if [[ -n "$ARCH_DEB" ]]; then
     refetch --repo Schniz/fnm --format zip fnm "$FNM_ASSET"
     refetch --repo hadolint/hadolint --arch "$ARCH_MIXED" --sums "$GH_DL/checksums.sha256" \
         hadolint "hadolint-linux-{ARCH}"
-    refetch --api https://gitea.com/api/v1/repos/gitea/tea/releases/latest \
-        --url 'https://dl.gitea.com/tea/{VER}/{ASSET}' --sums 'https://dl.gitea.com/tea/{VER}/{ASSET}.sha256' \
-        tea "tea-{VER}-linux-{ARCH}"
+    # Codeberg publishes no checksum for fj, so only the stamp tells a new release.
+    refetch --api https://codeberg.org/api/v1/repos/forgejo-contrib/forgejo-cli/releases/latest \
+        --url 'https://codeberg.org/forgejo-contrib/forgejo-cli/releases/download/{TAG}/{ASSET}' \
+        --arch "$ARCH_UNAME" --format tar fj "forgejo-cli-{ARCH}-linux.tar.gz"
     refetch --url 'https://downloads.hyperi.io/macbash/latest/{ASSET}' \
         --sums 'https://downloads.hyperi.io/macbash/latest/{ASSET}.sha256' macbash "macbash-linux-{ARCH}"
 

@@ -81,6 +81,13 @@
       tags: ['contributor', 'pip-audit']
   tags: ['contributor', 'pip-audit']
 
+- name: Install json-schema-for-humans (JSON Schema to markdown)
+  ansible.builtin.include_tasks:
+    file: schema_docs.yml
+    apply:
+      tags: ['contributor', 'json-schema-for-humans']
+  tags: ['contributor', 'json-schema-for-humans']
+
 - name: Install yamllint (YAML linter)
   ansible.builtin.include_tasks:
     file: yamllint.yml
@@ -122,13 +129,6 @@
     apply:
       tags: ['contributor', 'typos']
   tags: ['contributor', 'typos']
-
-- name: Install maid (mermaid diagram validator)
-  ansible.builtin.include_tasks:
-    file: maid.yml
-    apply:
-      tags: ['contributor', 'maid']
-  tags: ['contributor', 'maid']
 
 - name: Install git-scrub (git-history scrubber)
   ansible.builtin.include_tasks:

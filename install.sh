@@ -160,6 +160,7 @@ Generic dev GUI (developer-gui):
     desktop           GNOME / ubuntu-desktop-minimal install if missing
     vscode            Visual Studio Code
     ghostty           Ghostty terminal + JetBrains Mono font
+    pinta             Pinta image editor
 
 Languages (developer-<lang>; --languages [list] or developer-languages for all):
     developer-rust        rustup + cargo tools + protoc/librdkafka build deps
@@ -177,7 +178,7 @@ Infrastructure (infrastructure):
     gcloud            Google Cloud CLI
     k8s               kubectl, helm, kubectx/kubens, k9s, kind, argocd,
                       kustomize, kubeconform, kube-linter
-    data              data group: clickhouse-client, rpk, valkey-cli, vector
+    data              data group: clickhouse-client, rpk, kcat, valkey-cli, vector
     cloudflare        cloudflare group: flarectl, wrangler (flarectl builds
                       from source; Linux needs developer-go)
 
@@ -194,13 +195,13 @@ Contributor (contributor) - to work ON a HyperI product, no org policy:
     trivy             Vuln / IaC / secret scanner
     hadolint          Dockerfile linter
     pip-audit         Python dependency audit
+    json-schema-for-humans  JSON Schema to markdown (generate-schema-doc)
     yamllint          YAML linter
     ansible-lint      Ansible linter
     pre-commit        pre-commit runner
     actionlint        GitHub Actions linter
     vulture           Dead-code finder
     typos             Source spell-checker
-    maid              Mermaid diagram validator
     osv-scanner       OSV vulnerability scanner
     act               Run GitHub Actions locally
 
@@ -211,7 +212,7 @@ HyperI SOE (soe, soe-gui) - org policy, includes everything above:
     claude            Claude Code CLI - the binary only, no org policy, so
                       anyone can install it (developer-ai's plugin needs it)
     claude-policy     HyperI managed settings for Claude Code (soe only)
-    forgejo/codeberg  tea (Forgejo/Gitea CLI)
+    forgejo/codeberg  fj (forgejo-cli)
     colima            macOS container daemon + Apple container (macOS only)
     local-services    Persistent local ClickHouse + Redpanda for spikes,
                       deployed stopped (OPT-IN:

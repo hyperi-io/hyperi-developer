@@ -94,7 +94,7 @@
 # link points at. A bin directory that is itself a link, or that resolves
 # outside the user's home, is not swept.
 #
-# yq, tea, sd and act are not listed: those names are common for unrelated
+# yq, sd and act are not listed: those names are common for unrelated
 # programs a user installs, such as the pip/pipx yq, and a pipx or uv tool would
 # be restored by its own updater anyway.
 #
@@ -636,6 +636,7 @@
     - jfrog
     - netbird
     - dive
+    - tea   # archived upstream, replaced by fj
   when: ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
 
 # Copies a package now supplies (helm, kubectx, k9s, kustomize, gitleaks) are
@@ -658,6 +659,7 @@
 #                       anyway; it is why removals are dry-run against a real
 #                       host first).
 #   httpie              superseded by curl for our uses
+#   gron                no release since 2022-04, jq covers it (Ubuntu only)
 #
 # NOT purged, only removed: `purge` would also delete config a developer may
 # have written themselves.
@@ -695,6 +697,7 @@
       - whois
       - tree
       - httpie
+      - gron
     state: absent
     purge: false
     autoremove: false
@@ -729,6 +732,19 @@
   when:
     - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
     - developer_rm_pnpm_present.rc | default(1) == 0
+
+# maid rejects the accTitle line our Mermaid standard requires, and merrow
+# replaces it.
+- name: Remove the retired maid npm global (Linux)
+  ansible.builtin.command:
+    cmd: npm uninstall -g @probelabs/maid
+    removes: "{{ user_home }}/.npm-global/bin/maid"
+  environment:
+    NPM_CONFIG_PREFIX: "{{ user_home }}/.npm-global"
+    PATH: "{{ user_home }}/.npm-global/bin:{{ ansible_facts['env'].PATH }}"
+  become: true
+  become_user: "{{ actual_user }}"
+  when: ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
 
 # macOS is deliberately absent. These came from brew, and `brew uninstall` on a
 # Mac hits tools the developer may well have installed themselves for their own

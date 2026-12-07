@@ -31,11 +31,15 @@
       - bind-utils
       - ShellCheck
       - postgresql
+      - pgcli                 # Postgres client with completion
       - ansible
       - parallel
       - python3               # base interpreter
       - python3-pytest        # testing framework
+      - bats                  # Bash test runner
       - age                   # file encryption
+      - skopeo                # inspect and copy images without a daemon
+      - pv                    # progress on a pipe
       - wl-clipboard          # wl-copy/wl-paste: Claude Code pastes images through them on Wayland
     state: present
   when: ansible_facts['distribution'] == 'Fedora'
@@ -48,7 +52,6 @@
       - fzf
       - ripgrep
       - fd-find
-      - gron                  # make JSON greppable (no Fedora package)
       - sd                    # sane sed replacement
       - git-delta             # git diff pager. NOT `delta` -- on Ubuntu that
                               # name belongs to an ancient binary-diff tool
@@ -64,11 +67,16 @@
       - netcat-openbsd
       - shellcheck
       - postgresql-client
+      - pgcli                 # Postgres client with completion
       - ansible
       - parallel
       - python3               # base interpreter
       - python3-pytest        # testing framework
+      - bats                  # Bash test runner
       - age                   # file encryption
+      - skopeo                # inspect and copy images without a daemon
+      - pv                    # progress on a pipe
+      - hurl                  # HTTP tests as plain files. Upstream's binary links libxml2.so.2, gone in 26.04
       - wl-clipboard          # wl-copy/wl-paste: Claude Code pastes images through them on Wayland
     state: present
     # Every other apt task here updates the cache first. Without it an empty or
@@ -89,7 +97,6 @@
       - fzf
       - ripgrep
       - fd
-      - gron                  # make JSON greppable
       - sd                    # sane sed replacement
       - git-delta             # git diff pager (brew aliases `delta` to this)
       # moreutils is NOT here: its own `parallel` binary conflicts with the
@@ -107,10 +114,29 @@
       - netcat
       - shellcheck
       - postgresql@16
+      - pgcli                 # Postgres client with completion
       - yq
+      - xq                    # XML and HTML query, CSS selectors or XPath
+      - dasel                 # one query syntax over JSON, YAML, TOML, XML, CSV
+      - oras                  # push and pull OCI artifacts
       - parallel
       - pytest                # testing framework
+      - bats-core             # Bash test runner
       - age                   # file encryption
+      - skopeo
+      - pv
+      - sops                  # encrypted secrets in git, with age
+      - zizmor                # GitHub Actions security lint
+      - pinact                # pin actions to commit SHAs
+      - ast-grep              # structural search and rewrite
+      - just                  # task runner
+      - hyperfine             # command benchmarking
+      - hurl                  # HTTP tests as plain files
+      - grpcurl
+      - buf                   # protobuf lint and breaking-change check
+      - stern                 # multi-pod log tail
+      - direnv                # per-directory environment
+      - watchexec             # run a command on file change
     state: present
   environment: "{{ homebrew_env }}"
   become: false
@@ -270,6 +296,45 @@
           {{ deploy_warnings | default([])
              + ['lazygit: ' ~ (ansible_failed_result.msg | default('download failed'))] }}
 
+  when: ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
+
+# tflint left Homebrew core, so macOS takes the cask from its own tap.
+- name: Install tflint (macOS)
+  community.general.homebrew_cask:
+    name: terraform-linters/tap/tflint
+    state: present
+  environment: "{{ homebrew_env }}"
+  become: false
+  when: ansible_facts['distribution'] == 'MacOSX'
+
+# Release binaries on Linux, where the distro copy is missing or a minor or more
+# behind (Ubuntu's dasel is 2.x against upstream 3.x). macOS takes these from
+# brew above. ast-grep ships an `sg` alias too, left out because shadow's `sg`
+# owns that name.
+- name: Install the release-binary tools (Linux)
+  ansible.builtin.include_tasks:
+    file: release_binary.yml
+    apply:
+      tags: ['always']
+  loop:
+    - {name: xq, repo: sibprogrammer/xq, asset: "xq_{VER}_linux_{ARCH}.tar.gz"}
+    - {name: dasel, repo: TomWright/dasel, asset: "dasel_linux_{ARCH}"}
+    - {name: oras, repo: oras-project/oras, asset: "oras_{VER}_linux_{ARCH}.tar.gz"}
+    - {name: tflint, repo: terraform-linters/tflint, asset: "tflint_linux_{ARCH}.zip"}
+    - {name: sops, repo: getsops/sops, asset: "sops-v{VER}.linux.{ARCH}"}
+    - {name: zizmor, repo: zizmorcore/zizmor, arch: uname, asset: "zizmor-{ARCH}-unknown-linux-gnu.tar.gz"}
+    - {name: pinact, repo: suzuki-shunsuke/pinact, asset: "pinact_linux_{ARCH}.tar.gz"}
+    - {name: ast-grep, repo: ast-grep/ast-grep, arch: uname, asset: "app-{ARCH}-unknown-linux-gnu.zip"}
+    - {name: just, repo: casey/just, arch: uname, asset: "just-{VER}-{ARCH}-unknown-linux-musl.tar.gz"}
+    - {name: hyperfine, repo: sharkdp/hyperfine, arch: uname, asset: "hyperfine-v{VER}-{ARCH}-unknown-linux-musl.tar.gz"}
+    - {name: grpcurl, repo: fullstorydev/grpcurl, arch: mixed, asset: "grpcurl_{VER}_linux_{ARCH}.tar.gz"}
+    - {name: buf, repo: bufbuild/buf, arch: uname, asset: "buf-Linux-{ARCH}"}
+    - {name: stern, repo: stern/stern, asset: "stern_{VER}_linux_{ARCH}.tar.gz"}
+    - {name: direnv, repo: direnv/direnv, asset: "direnv.linux-{ARCH}"}
+    - {name: watchexec, repo: watchexec/watchexec, arch: uname, asset: "watchexec-{VER}-{ARCH}-unknown-linux-musl.tar.xz"}
+  loop_control:
+    loop_var: developer_release_binary
+    label: "{{ developer_release_binary.name }}"
   when: ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
 
 # ============================================================================

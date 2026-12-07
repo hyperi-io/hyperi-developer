@@ -75,12 +75,12 @@ flowchart TD
 | Tag | Description |
 |-----|-------------|
 | `developer` | Generic CLI dev base (the default: git, docker, shell utilities) |
-| `developer-gui` | VS Code, Ghostty. Privacy + AI-upsell de-nag profile for VSCode/VSCodium/Cursor off unless `-e vscode_privacy_enabled=true` |
+| `developer-gui` | VS Code, Ghostty, Pinta. Privacy + AI-upsell de-nag profile for VSCode/VSCodium/Cursor off unless `-e vscode_privacy_enabled=true` |
 | `developer-rust` / `-go` / `-python` / `-node` / `-typescript` / `-c` | Language toolchains |
-| `infrastructure` | OpenTofu, OpenBao, AWS CLI, helm, terraform-docs, `k8s` (kubectl, kubectx, kubens, k9s, kind, argocd, kustomize, kubeconform, kube-linter), `data` (clickhouse-client, confluent-cli, rpk, valkey-cli, vector), `cloudflare` (flarectl, wrangler) |
+| `infrastructure` | OpenTofu, OpenBao, AWS CLI, helm, terraform-docs, `k8s` (kubectl, kubectx, kubens, k9s, kind, argocd, kustomize, kubeconform, kube-linter), `data` (clickhouse-client, confluent-cli, rpk, kcat, valkey-cli, vector), `cloudflare` (flarectl, wrangler) |
 | `packer` | HashiCorp Packer from HashiCorp's repo or tap. Opt-in, in no persona |
 | `dbeaver` | DBeaver Community DB GUI. Opt-in, in no persona |
-| `contributor` | hyperi-ci + its check tools (semgrep, alint), gitleaks, trivy, hadolint, pip-audit, yamllint, ansible-lint, pre-commit, act, git-scrub, macbash |
+| `contributor` | hyperi-ci + its check tools (semgrep, alint), gitleaks, trivy, hadolint, pip-audit, json-schema-for-humans, yamllint, ansible-lint, pre-commit, act, git-scrub, macbash |
 | `soe` / `soe-gui` | HyperI org policy (opt-in) |
 | `wallpaper` | HyperI wallpaper only, from `soe-gui`: set as the desktop background and listed in the GNOME Settings picker |
 | `--full-stack` / `--infra` / `--languages [list]` | Persona bundles (see `--help`) |
@@ -180,12 +180,12 @@ digest. Read that before changing a role or adding a tool.
 
 - Docker (Engine on Linux, CLI-only via Homebrew on macOS, no Docker Desktop, bring your own daemon)
 - Git, GitHub CLI, Git LFS
-- CLI utilities: jq, bat, fzf, ripgrep, fd, gron, sd, git-delta, lazygit, moreutils, miller, tmux, htop, age, wl-clipboard (Linux), ...
+- CLI utilities: jq, bat, fzf, ripgrep, fd, sd, xq, dasel, oras, git-delta, lazygit, moreutils, miller, tmux, htop, age, pgcli, bats, skopeo, pv, sops, tflint, zizmor, pinact, stern, just, hyperfine, hurl (Ubuntu, macOS), grpcurl, buf, ast-grep, direnv, watchexec, wl-clipboard (Linux), ...
 - Playwright (`--tags playwright`): the CLI as a uv tool, plus Chromium, Firefox and WebKit in `~/.cache/ms-playwright`. On Ubuntu its own `install-deps` adds the system libraries. Fedora gets the CLI, libavif and libmanette only, since Playwright does not support it
 
 **Opt-in, via tags:**
 
-- `developer-gui`: VS Code, Ghostty (Solarized theme)
+- `developer-gui`: VS Code, Ghostty (Solarized theme), Pinta
 - `dbeaver` (off by default, and in no persona): DBeaver Community
 - `vscode-privacy` (off by default): strips the Copilot/AI upsell UI and the telemetry that stock VSCode ships enabled, across VSCode, VSCodium and Cursor. Enable with `-e vscode_privacy_enabled=true`. It merges one marked block into `settings.json` and never touches a comment or a key it does not manage, backs the file up before its first write, and `-e vscode_privacy_uninstall=true` takes only its own keys back out. Where you have set one of those keys yourself further down the file, yours wins and the run tells you which ones -- so it cannot look applied while changing nothing
 - Languages: Rust, Go, Python, C/C++, Node.js, TypeScript (the Astral suite -- uv, ruff, ty -- ships in the base, as does Node.js: it is core tooling that semantic-release and CI need)
@@ -335,12 +335,14 @@ cd windows
 
 ### Software Installation
 
-- **Development Tools** - Git, PowerShell 7, Visual Studio Code, GitHub Desktop, WinMerge
-- **Browsers** - Firefox, Chrome (manual default setting required)
-- **Office Suite** - Microsoft 365 Business (optional with -IncludeM365)
-- **Network Tools** - PuTTY, WinSCP, OpenVPN GUI, TigerVNC
-- **Media & Utilities** - VLC, 7-Zip, OBS Studio, Paint.NET, PDFGear
-- **Communication** - Slack, Microsoft Teams (with M365)
+| Group | Software |
+|---|---|
+| Development | Git, PowerShell 7, Visual Studio Code, GitHub Desktop, WinMerge |
+| Browsers | Firefox, Chrome (set the default by hand) |
+| Office | Microsoft 365 Business (with -IncludeM365) |
+| Network | PuTTY, WinSCP, OpenVPN GUI, TigerVNC |
+| Media and utilities | VLC, 7-Zip, OBS Studio, Paint.NET, PDFGear |
+| Communication | Slack, Microsoft Teams (with M365) |
 
 ### System Configuration
 

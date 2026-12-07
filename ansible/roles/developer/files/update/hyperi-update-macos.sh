@@ -12,7 +12,7 @@
 #   * cargo tools      (nextest, deny, cargo-audit, ...) -- user
 #   * go tools         (gopls)                           -- user
 #   * Node.js majors   (node@<newest LTS>, fnm for the rest) -- user
-#   * npm globals      (npm, pnpm, maid, semantic-release) -- user
+#   * npm globals      (npm, pnpm, semantic-release)       -- user
 #   * pnpm globals     (eslint, prettier, typescript, ...) -- user
 #   * Codex plugin     (claude plugin update)            -- user
 #
@@ -384,7 +384,7 @@ else
 fi
 
 # --- npm and pnpm global tools ---------------------------------------------
-# npm itself, pnpm, semantic-release and maid are npm globals, and eslint,
+# npm itself, pnpm and semantic-release are npm globals, and eslint,
 # prettier, typescript and tsx are pnpm globals.
 RELEASE_MIN_AGE="${HYPERI_RELEASE_MIN_AGE_DAYS:-7}"
 [[ "$RELEASE_MIN_AGE" == <-> ]] || RELEASE_MIN_AGE=7

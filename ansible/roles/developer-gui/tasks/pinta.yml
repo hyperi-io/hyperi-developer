@@ -1,0 +1,37 @@
+---
+# Pinta, a simple image editor. Each platform takes the channel the Pinta
+# project publishes itself: snap on Ubuntu, Flathub on Fedora, cask on macOS.
+
+- name: Install Pinta
+  block:
+    - name: Install Pinta via snap (Ubuntu)
+      community.general.snap:
+        name: pinta
+        state: present
+      become: true
+      when: ansible_facts['distribution'] == 'Ubuntu'
+
+    - name: Install Pinta via Flatpak (Fedora)
+      community.general.flatpak:
+        name: com.github.PintaProject.Pinta
+        state: present
+        method: system
+      become: true
+      when: ansible_facts['distribution'] == 'Fedora'
+
+    - name: Install Pinta via Homebrew cask (macOS)
+      community.general.homebrew_cask:
+        name: pinta
+        state: present
+      become: false
+      environment: "{{ homebrew_cask_env }}"
+      when: ansible_facts['distribution'] == 'MacOSX'
+
+  rescue:
+    - name: Record that Pinta did not install
+      # noqa: var-naming[no-role-prefix] -- deploy_warnings is the shared
+      # accumulator playbooks/main.yml reports from.
+      ansible.builtin.set_fact:
+        deploy_warnings: >-
+          {{ deploy_warnings | default([])
+             + ['Pinta: ' ~ (ansible_failed_result.msg | default('install failed'))] }}
