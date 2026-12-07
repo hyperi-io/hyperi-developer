@@ -20,6 +20,35 @@
     state: present
   when: ansible_facts['distribution'] == 'Fedora'
 
+# Remmina starts only when launched. Its tray icon keeps it resident after the
+# window closes, and it writes its own login autostart entry, which only a
+# Hidden=true copy of that entry suppresses.
+- name: Keep Remmina from starting at login
+  when: ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
+  become: true
+  become_user: "{{ actual_user }}"
+  block:
+    - name: Turn off the Remmina tray icon
+      ansible.builtin.ini_file:
+        path: "{{ user_home }}/.config/remmina/remmina.pref"
+        section: remmina_pref
+        option: disable_tray_icon
+        value: "true"
+        no_extra_spaces: true
+        create: true
+        mode: '0644'
+
+    - name: Hide Remmina's login autostart entry
+      ansible.builtin.ini_file:
+        path: "{{ user_home }}/.config/autostart/remmina-applet.desktop"
+        section: Desktop Entry
+        option: "{{ item }}"
+        value: "{{ 'true' if item == 'Hidden' else 'false' }}"
+        no_extra_spaces: true
+        create: true
+        mode: '0644'
+      loop: [Hidden, X-GNOME-Autostart-enabled]
+
 - name: Point to the Thincast RDP client download (macOS)
   ansible.builtin.debug:
     msg: >-
