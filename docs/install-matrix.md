@@ -374,7 +374,7 @@ hyperi-ci.
 
 | Tool(s) | Platforms | Method |
 |---|---|---|
-| Claude Code CLI (binary, tag `claude`) | Native build on Linux and macOS, `soe_claude_channel` (default `stable`), signed manifest checked against the key pinned by fingerprint, self-updating per user | signed-manifest |
+| Claude Code CLI (binary, tag `claude`) | Native build on Linux and macOS, `soe_claude_channel` (default `latest`, held there on existing installs by the managed settings), signed manifest checked against the key pinned by fingerprint, self-updating per user | signed-manifest |
 | Claude Code managed settings (tag `claude-policy`, soe only) | all | role file -> `/etc/claude-code/` |
 | tea (Forgejo/Gitea CLI, `forgejo` / `codeberg` tags; `gh` is GitHub-only) | Linux github-binary / macOS brew | github-binary / brew |
 | openvpn3 client (-> vpn-clients group) | Fedora COPR / Ubuntu vendor-repo / macOS brew | vendor-repo / brew |
