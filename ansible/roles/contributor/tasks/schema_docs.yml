@@ -1,0 +1,26 @@
+---
+# json-schema-for-humans renders a JSON Schema to markdown (`generate-schema-doc`).
+# PyPI only, so a uv tool on every platform. hyperi-update upgrades it with
+# `uv tool upgrade --all`.
+
+- name: Install json-schema-for-humans
+  ansible.builtin.command:
+    cmd: uv tool install json-schema-for-humans
+    creates: "{{ user_home }}/.local/share/uv/tools/json-schema-for-humans"
+  become: "{{ ansible_facts['distribution'] != 'MacOSX' }}"
+  become_user: "{{ actual_user if ansible_facts['distribution'] != 'MacOSX' else omit }}"
+  environment:
+    PATH: "/opt/homebrew/bin:/usr/local/bin:{{ user_home }}/.local/bin:{{ ansible_facts['env'].PATH }}"
+  register: contributor_schema_docs
+  changed_when: "'Installed' in contributor_schema_docs.stdout | default('')"
+  failed_when: false
+
+- name: Warn if json-schema-for-humans did not install
+  # noqa: var-naming[no-role-prefix] -- deploy_warnings is the shared accumulator
+  # reported by playbooks/main.yml post_tasks.
+  ansible.builtin.set_fact:
+    deploy_warnings: >-
+      {{ deploy_warnings | default([])
+         + ['json-schema-for-humans: uv tool install failed -- '
+            ~ (contributor_schema_docs.stderr | default('') | trim | truncate(120))] }}
+  when: contributor_schema_docs.rc | default(0) != 0

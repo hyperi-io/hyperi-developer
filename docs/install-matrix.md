@@ -126,8 +126,8 @@ without the whole role.
 |---|---|---|---|
 | ai | `ai` | developer-ai | Codex CLI, the Codex plugin for Claude Code |
 | cloudflare | `cloudflare` | infrastructure | flarectl, wrangler |
-| data | `data` | infrastructure | clickhouse-client, confluent-cli, rpk, valkey-cli, vector |
-| forgejo | `forgejo` / `codeberg` | soe | tea (Forgejo/Gitea CLI) |
+| data | `data` | infrastructure | clickhouse-client, confluent-cli, rpk, kcat, valkey-cli, vector |
+| forgejo | `forgejo` / `codeberg` | soe | fj (forgejo-cli) |
 | rdp-client | `rdp-client` | rdp-client | Remmina (Linux), Thincast (macOS) |
 | vpn-clients | `vpn-clients` | vpn-clients | OpenVPN 3, WireGuard, Tunnelblick (macOS) |
 
@@ -163,10 +163,14 @@ reach for instead, are not in that manifest and have no published digest at all.
 | astral suite: uv, ruff, ty (uv bundles `uv audit` + `uv check`) | all | Fedora dnf / macOS brew; Ubuntu has no apt package (see Auto-update) |
 | Python 3.14 for uv (`astral_python_version`), pinned as uv's global default; system `python3` untouched | all | system python3 where it is 3.14+ (Fedora, Ubuntu 26.04), else `uv python install`; `uv python pin --global` per user |
 | CLI utils (jq, bat, fzf, ripgrep, fd, git-delta, moreutils, miller, rsync, tmux, htop, wget, shellcheck, age, parallel, wl-clipboard (Linux), ...) | all | distro repo / brew |
-| gron | Ubuntu, macOS | apt / brew (no Fedora package) |
 | sd | all | distro (apt/dnf) / brew |
 | yq (mikefarah; apt `yq` is kislyuk/yq, a different tool) | all | Fedora dnf / Ubuntu re-fetch (Tier 3) / brew |
 | lazygit | all | Linux github-binary (Tier 3: re-fetch) / brew |
+| xq (XML/HTML query), dasel (JSON/YAML/TOML/XML/CSV query), oras (OCI artifacts) | all | Linux github-binary checked against the asset digest (Tier 3: re-fetch) / brew |
+| pgcli, bats | all | distro repo / brew (`bats-core`) |
+| skopeo (image inspect and copy), pv (pipe progress) | all | distro repo / brew |
+| hurl (HTTP tests as plain files) | Ubuntu, macOS | apt / brew. Upstream's Linux binary links libxml2.so.2, which Ubuntu 26.04 dropped, and Fedora packages none |
+| tflint, sops, zizmor, pinact, ast-grep, just, hyperfine, grpcurl, buf, stern, direnv, watchexec | all | Linux github-binary checked against the asset digest (Tier 3: re-fetch) / brew (tflint: cask from `terraform-linters/tap`) |
 | docker (Engine on Linux, CLI-only on macOS) | all | vendor-repo / brew |
 | git, git-lfs, git-filter-repo, gh | all | distro/PPA/brew |
 | chrome, brave (opt-in `never`) | all | vendor-repo / cask |
@@ -180,6 +184,7 @@ reach for instead, are not in that manifest and have no published digest at all.
 | Ghostty | Fedora (COPR) / macOS (cask) | vendor-repo / cask |
 | Ghostty | Ubuntu | PPA (`ppa:mkasberg/ghostty-ubuntu`, key pinned by fingerprint); 24.04 is frozen at Ghostty 1.3.1 by the PPA, only 26.04 tracks new releases; a series the PPA does not publish takes the newest series it does |
 | VS Code privacy profile (opt-in: `-e vscode_privacy_enabled=true`) | all | bundled script (`hyperi-vscode-privacy`) |
+| Pinta (image editor) | all | snap (Ubuntu) / Flathub (Fedora) / cask |
 
 The privacy profile is off by default because it edits a personal
 `settings.json`. It merges one marked block of managed keys into VSCode,
@@ -202,7 +207,7 @@ is the meta-role pulling them all.
 | cargo-binstall | all | cargo |
 | cargo-* (nextest, deny, chef, bacon, update) | all | cargo |
 | cargo-audit, cargo-hack, cargo-pgo | all | cargo |
-| cargo-machete (unused deps), cargo-semver-checks (API breaks) | all | cargo |
+| cargo-machete (unused deps), cargo-semver-checks (API breaks), cargo-outdated (deps behind latest) | all | cargo |
 | cargo-llvm-cov + llvm-tools-preview | all | cargo / rustup |
 | protobuf-compiler | Linux | distro repo |
 | librdkafka1, librdkafka-dev (Fedora: librdkafka-devel) | Linux | vendor-repo (Confluent clients repo) |
@@ -311,12 +316,12 @@ changes, and updates npm and pnpm with the same cooldown.
 | opentofu (`tofu`) | all | vendor-repo (packages.opentofu.org), apt AND dnf / brew |
 | openbao | all | vendor-repo (pkgs.openbao.org) / Fedora dnf / brew |
 | azure-cli, google-cloud-cli | all | vendor-repo / cask |
-| clickhouse-client, confluent-cli, rpk, valkey-cli, vector (the `data` group) | Linux; macOS partial | vendor-repo / distro |
+| clickhouse-client, confluent-cli, rpk, kcat, valkey-cli, vector (the `data` group) | Linux; macOS partial | vendor-repo / distro |
 | wrangler (the `cloudflare` group) | all | npm-global / brew |
 | flarectl (the `cloudflare` group) | all | `go install` from source / brew |
 
 Almost every macOS path resolves to brew or a cask. The language managers that
-remain there carry no formula at all: `alint` and `maid` have none, and
+remain there carry no formula at all: `alint` has none, and
 semantic-release needs its plugin set installed alongside it, which only npm
 gives.
 
@@ -356,12 +361,12 @@ Opt-in with `--tags dbeaver`, in no persona, and only on a GUI host. A box that 
 | trivy | all | vendor-repo (official aquasecurity apt/dnf) / brew |
 | hadolint* | all | Linux re-fetch (Tier 3) / brew |
 | pip-audit* | all | uv-tool (Tier 2) / brew |
+| json-schema-for-humans (`generate-schema-doc`) | all | uv-tool (Tier 2) |
 | kubeconform*, kube-linter | all | github-binary (Tier 3: re-fetch) / brew |
 | yamllint, ansible-lint, pre-commit | all | distro (apt universe / dnf) / brew |
 | actionlint | all | Linux re-fetch (Tier 3) / brew |
 | vulture | all | Ubuntu apt / Fedora uv-tool (Tier 2) / brew |
 | typos | all | cargo (Tier 2) / brew |
-| maid (mermaid validator, used by `/docs`) | all | npm global (Tier 2) |
 | git-scrub (git-history scrubber) | all | github-binary (Tier 3: re-fetch) / brew tap |
 | macbash (macOS bash portability checker) | all | Linux downloads.hyperi.io binary (Tier 3, digest-verified) / brew tap |
 
@@ -376,7 +381,7 @@ hyperi-ci.
 |---|---|---|
 | Claude Code CLI (binary, tag `claude`) | Native build on Linux and macOS, `soe_claude_channel` (default `latest`, held there on existing installs by the managed settings), signed manifest checked against the key pinned by fingerprint, self-updating per user | signed-manifest |
 | Claude Code managed settings (tag `claude-policy`, soe only) | all | role file -> `/etc/claude-code/` |
-| tea (Forgejo/Gitea CLI, `forgejo` / `codeberg` tags; `gh` is GitHub-only) | Linux github-binary / macOS brew | github-binary / brew |
+| fj (forgejo-cli, `forgejo` / `codeberg` tags; `gh` is GitHub-only) | Linux Codeberg release / macOS brew `forgejo-cli` | Codeberg binary / brew |
 | openvpn3 client (-> vpn-clients group) | Fedora COPR / Ubuntu vendor-repo / macOS brew | vendor-repo / brew |
 | WireGuard, Tunnelblick (macOS) | all / macOS | distro / cask |
 | Slack | all | vendor-repo / cask |
@@ -619,7 +624,7 @@ it. Every channel move needs a tombstone for the path it vacated, and the
 `remediation` molecule scenario asserts the replacement is what `which` resolves
 to -- not merely that the new thing installed.
 
-**A hand install leaves a second copy too.** The `removals` tag clears copies of the managed tools in `~/.local/bin` and `~/go/bin` where the managed copy exists and is a different file. A deliberate pin there (an older kubectl, golangci-lint v1) goes too, so pin per project instead. Tools whose name another program also uses (yq, tea, sd, act) are left alone. It also purges the upstream .deb or .rpm of macbash, git-scrub, golangci-lint or k9s installed beside the `/usr/local/bin` copy, unless a repository offers a package of that name.
+**A hand install leaves a second copy too.** The `removals` tag clears copies of the managed tools in `~/.local/bin` and `~/go/bin` where the managed copy exists and is a different file. A deliberate pin there (an older kubectl, golangci-lint v1) goes too, so pin per project instead. Tools whose name another program also uses (yq, sd, act) are left alone. It also purges the upstream .deb or .rpm of macbash, git-scrub, golangci-lint or k9s installed beside the `/usr/local/bin` copy, unless a repository offers a package of that name.
 
 **Dropped tools leave on `--tags removals`.** dive (no release since 2025-05) is no longer installed. A `removals` or `soe` run clears the `/usr/local/bin` copy older revisions put there. A Mac keeps its brew formulae, as with every other retired CLI utility.
 
@@ -639,9 +644,9 @@ security, so it holds the version it shipped with for the life of the release
 (see the ladder note above). A vendor repo, a snap and Fedora's own packages
 all track upstream properly.
 
-**Tier 2 - language-manager tools.** Tools installed by uv / cargo / go / npm / pnpm have no OS channel, so `hyperi-update` refreshes them through each manager: `uv tool upgrade --all`, `rustup update` and `cargo install-update -a --locked`, `go install ...@latest` for the tools in `~/go/bin` (only when the module or the Go toolchain moved), `npm update -g`, and `pnpm update -g --latest`. The pnpm globals (eslint, prettier, typescript, tsx) are installed unpinned, so `--latest` moves them to what a fresh converge would install, majors included. `uv python upgrade` moves each uv-managed Python to its newest patch without adding a python or python3 shim, and leaves the superseded patch installed, because uv has no command that removes only those. E.g. ruff, ty, semgrep, pip-audit, cargo-audit, cargo-hack, typos, govulncheck, maid.
+**Tier 2 - language-manager tools.** Tools installed by uv / cargo / go / npm / pnpm have no OS channel, so `hyperi-update` refreshes them through each manager: `uv tool upgrade --all`, `rustup update` and `cargo install-update -a --locked`, `go install ...@latest` for the tools in `~/go/bin` (only when the module or the Go toolchain moved), `npm update -g`, and `pnpm update -g --latest`. The pnpm globals (eslint, prettier, typescript, tsx) are installed unpinned, so `--latest` moves them to what a fresh converge would install, majors included. `uv python upgrade` moves each uv-managed Python to its newest patch without adding a python or python3 shim, and leaves the superseded patch installed, because uv has no command that removes only those. E.g. ruff, ty, semgrep, pip-audit, cargo-audit, cargo-hack, typos, govulncheck.
 
-**Tier 3 - static binaries.** A handful ship only as a release binary with no repo, snap, or language manager: kind, argocd, kubeconform, kube-linter, terraform-docs, golangci-lint, lazygit, actionlint, osv-scanner, aws-vault, git-scrub, sccache, fnm, hadolint, tea and macbash on both distros, k9s, kustomize, yq, gitleaks and act on Ubuntu, and sd, kubectx and kubens on Fedora. `hyperi-update` re-fetches each one only where the role put it in `/usr/local/bin` on that distro, so the binary cannot shadow a packaged copy. Each download must match the sha256 GitHub publishes for the asset, or the release's checksum file where there is no digest (tea and macbash publish a `.sha256` beside the asset), and is renamed into place so the working copy is never half-written. Each GitHub release is the newest at least 7 days old, as in the roles, which write their age and exempt orgs to `/etc/default/hyperi-update`. `HYPERI_RELEASE_MIN_AGE_DAYS` in the environment overrides that file and `--min-age DAYS` overrides both. With no release old enough the installed copy stays and the summary lists it. A stamp in `/var/lib/hyperi-update` stops an unmoved release being downloaded again, and the GitHub API is asked with the last ETag, so with a token set an unchanged release costs no rate limit (an anonymous 304 still counts). When the API refuses, the release document from the last run stands in. On Ubuntu, uv and uvx in `~/.local/bin` are refreshed the same way as the invoking user.
+**Tier 3 - static binaries.** A handful ship only as a release binary with no repo, snap, or language manager: kind, argocd, kubeconform, kube-linter, terraform-docs, golangci-lint, lazygit, actionlint, osv-scanner, aws-vault, git-scrub, sccache, fnm, hadolint, xq, dasel, oras, tflint, sops, zizmor, pinact, ast-grep, just, hyperfine, grpcurl, buf, stern, direnv, watchexec, fj and macbash on both distros, k9s, kustomize, yq, gitleaks and act on Ubuntu, and sd, kubectx and kubens on Fedora. `hyperi-update` re-fetches each one only where the role put it in `/usr/local/bin` on that distro, so the binary cannot shadow a packaged copy. Each download must match the sha256 GitHub publishes for the asset, or the release's checksum file where there is no digest (macbash publishes a `.sha256` beside the asset). fj comes from Codeberg, which publishes no checksum, so only its stamp marks a new release, and is renamed into place so the working copy is never half-written. Each GitHub release is the newest at least 7 days old, as in the roles, which write their age and exempt orgs to `/etc/default/hyperi-update`. `HYPERI_RELEASE_MIN_AGE_DAYS` in the environment overrides that file and `--min-age DAYS` overrides both. With no release old enough the installed copy stays and the summary lists it. A stamp in `/var/lib/hyperi-update` stops an unmoved release being downloaded again, and the GitHub API is asked with the last ETag, so with a token set an unchanged release costs no rate limit (an anonymous 304 still counts). When the API refuses, the release document from the last run stands in. On Ubuntu, uv and uvx in `~/.local/bin` are refreshed the same way as the invoking user.
 
 golangci-lint is here for a different reason: Fedora does package it, but the
 build trails upstream, and a linter behind the Go toolchain cannot read the

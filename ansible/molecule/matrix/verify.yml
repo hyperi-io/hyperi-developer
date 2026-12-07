@@ -26,6 +26,10 @@
         - {name: git, cmd: git --version}
         - {name: tmux, cmd: tmux -V}
         - {name: age, cmd: age --version}
+        - {name: pgcli, cmd: pgcli --version}
+        - {name: bats, cmd: bats --version}
+        - {name: skopeo, cmd: skopeo --version}
+        - {name: pv, cmd: pv --version}
         - {name: packer, cmd: packer version}
       loop_control:
         label: "{{ item.name }}"
@@ -50,7 +54,7 @@
       loop_control:
         label: "{{ item.item.name }}"
 
-    # sd and lazygit come from GitHub releases on at least one distro, and those
+    # These come from GitHub releases on at least one distro, and those
     # fetches rescue into a deploy_warnings entry by design. Four containers
     # sharing one unauthenticated GitHub API quota get rate-limited, so a hard
     # assertion here fails on GitHub's limiter rather than on our playbook.
@@ -60,6 +64,21 @@
       loop:
         - {name: sd, cmd: sd --version}
         - {name: lazygit, cmd: lazygit --version}
+        - {name: xq, cmd: xq --version}
+        - {name: dasel, cmd: dasel version}
+        - {name: oras, cmd: oras version}
+        - {name: tflint, cmd: tflint --version}
+        - {name: sops, cmd: sops --version}
+        - {name: zizmor, cmd: zizmor --version}
+        - {name: pinact, cmd: pinact --version}
+        - {name: ast-grep, cmd: ast-grep --version}
+        - {name: just, cmd: just --version}
+        - {name: hyperfine, cmd: hyperfine --version}
+        - {name: grpcurl, cmd: grpcurl -version}
+        - {name: buf, cmd: buf --version}
+        - {name: stern, cmd: stern --version}
+        - {name: direnv, cmd: direnv version}
+        - {name: watchexec, cmd: watchexec --version}
       loop_control:
         label: "{{ item.name }}"
       register: matrix_tier3

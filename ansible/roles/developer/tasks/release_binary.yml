@@ -1,0 +1,108 @@
+---
+# Takes developer_release_binary: {name, repo, asset, arch}. The asset may hold
+# {VER} (the tag without its v) and {ARCH}, spelled per `arch`: deb (amd64,
+# arm64, the default), uname (x86_64, aarch64) or mixed (x86_64, arm64). A
+# .tar.gz, .tar.xz or .zip asset is unpacked and `name` taken from wherever it
+# sits inside. The download is checked against the sha256 digest GitHub
+# publishes for the asset.
+
+- name: Install {{ developer_release_binary.name }}
+  block:
+    - name: Resolve the {{ developer_release_binary.name }} release
+      ansible.builtin.include_role:
+        name: github_release
+        # The include is already gated by the caller's tags, and its tasks carry none.
+        apply:
+          tags: ['always']
+      vars:
+        github_release_repo: "{{ developer_release_binary.repo }}"
+
+    - name: Resolve the {{ developer_release_binary.name }} asset
+      vars:
+        developer_release_arch: >-
+          {{ {'deb': hyperi_arch_deb,
+              'uname': 'aarch64' if hyperi_arch_deb == 'arm64' else 'x86_64',
+              'mixed': 'arm64' if hyperi_arch_deb == 'arm64' else 'x86_64'}
+             [developer_release_binary.arch | default('deb')] }}
+      ansible.builtin.set_fact:
+        developer_release_asset: >-
+          {{ github_release_doc.assets
+             | selectattr('name', 'equalto', developer_release_binary.asset
+                 | replace('{VER}', github_release_doc.tag_name | regex_replace('^v', ''))
+                 | replace('{ARCH}', developer_release_arch | trim))
+             | first }}
+        developer_release_archive: >-
+          {{ developer_release_binary.asset is search('\.(tar\.gz|tar\.xz|zip)$') }}
+
+    - name: Create the release download cache
+      ansible.builtin.file:
+        path: /var/cache/hyperi-developer
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Download {{ developer_release_binary.name }}
+      ansible.builtin.get_url:
+        url: "{{ developer_release_asset.browser_download_url }}"
+        dest: >-
+          {{ '/var/cache/hyperi-developer/' ~ developer_release_asset.name
+             if developer_release_archive | bool
+             else '/usr/local/bin/' ~ developer_release_binary.name }}
+        checksum: "{{ developer_release_asset.digest }}"
+        owner: root
+        group: root
+        mode: '0755'
+      register: developer_release_download
+
+    - name: Check for an installed {{ developer_release_binary.name }}
+      ansible.builtin.stat:
+        path: /usr/local/bin/{{ developer_release_binary.name }}
+      register: developer_release_present
+
+    - name: Install {{ developer_release_binary.name }} from its archive
+      when:
+        - developer_release_archive | bool
+        - developer_release_download is changed or not developer_release_present.stat.exists
+        - not ansible_check_mode
+      block:
+        - name: Empty the {{ developer_release_binary.name }} staging directory
+          ansible.builtin.file:
+            path: /var/cache/hyperi-developer/{{ developer_release_binary.name }}.d
+            state: "{{ item }}"
+            mode: '0755'
+          loop: [absent, directory]
+
+        - name: Unpack {{ developer_release_asset.name }}
+          ansible.builtin.unarchive:
+            src: /var/cache/hyperi-developer/{{ developer_release_asset.name }}
+            dest: /var/cache/hyperi-developer/{{ developer_release_binary.name }}.d
+            remote_src: true
+
+        - name: Find {{ developer_release_binary.name }} in the archive
+          ansible.builtin.find:
+            paths: /var/cache/hyperi-developer/{{ developer_release_binary.name }}.d
+            patterns: "{{ developer_release_binary.name }}"
+            file_type: file
+            recurse: true
+          register: developer_release_found
+          failed_when: developer_release_found.matched != 1
+
+        - name: Place {{ developer_release_binary.name }} in /usr/local/bin
+          ansible.builtin.copy:
+            src: "{{ developer_release_found.files[0].path }}"
+            dest: /usr/local/bin/{{ developer_release_binary.name }}
+            remote_src: true
+            owner: root
+            group: root
+            mode: '0755'
+
+  rescue:
+    - name: Record that {{ developer_release_binary.name }} did not install
+      # noqa: var-naming[no-role-prefix] -- deploy_warnings is the shared
+      # accumulator playbooks/main.yml reports from. See docs/resilient-deploy.md.
+      ansible.builtin.set_fact:
+        deploy_warnings: >-
+          {{ deploy_warnings | default([])
+             + [developer_release_binary.name ~ ': '
+                ~ (ansible_failed_result.msg | default('download failed'))] }}

@@ -1,0 +1,89 @@
+---
+# fj (forgejo-cli) is the CLI for Forgejo and Codeberg, which `gh` cannot talk
+# to. Linux takes the Codeberg release, macOS the Homebrew formula.
+
+- name: Install fj (Forgejo CLI) (Linux)
+  block:
+    - name: Get the latest fj release
+      ansible.builtin.uri:
+        url: https://codeberg.org/api/v1/repos/forgejo-contrib/forgejo-cli/releases/latest
+        return_content: true
+      register: soe_fj_latest
+      check_mode: false
+
+    - name: Set the fj asset fact
+      ansible.builtin.set_fact:
+        soe_fj_tag: "{{ soe_fj_latest.json.tag_name }}"
+        soe_fj_asset: >-
+          forgejo-cli-{{ 'aarch64' if hyperi_arch_deb == 'arm64' else 'x86_64' }}-linux.tar.gz
+
+    - name: Create the release download cache
+      ansible.builtin.file:
+        path: /var/cache/hyperi-developer
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    # Codeberg publishes no checksum, so the tag in the cached filename is what
+    # makes a new release download.
+    - name: Download fj
+      ansible.builtin.get_url:
+        url: "https://codeberg.org/forgejo-contrib/forgejo-cli/releases/download/{{ soe_fj_tag }}/{{ soe_fj_asset }}"
+        dest: /var/cache/hyperi-developer/{{ soe_fj_tag }}-{{ soe_fj_asset }}
+        owner: root
+        group: root
+        mode: '0644'
+      register: soe_fj_download
+
+    - name: Check for an installed fj
+      ansible.builtin.stat:
+        path: /usr/local/bin/fj
+      register: soe_fj_present
+
+    - name: Install fj from its archive
+      when:
+        - soe_fj_download is changed or not soe_fj_present.stat.exists
+        - not ansible_check_mode
+      block:
+        - name: Empty the fj staging directory
+          ansible.builtin.file:
+            path: /var/cache/hyperi-developer/fj.d
+            state: "{{ item }}"
+            mode: '0755'
+          loop: [absent, directory]
+
+        - name: Unpack fj
+          ansible.builtin.unarchive:
+            src: /var/cache/hyperi-developer/{{ soe_fj_tag }}-{{ soe_fj_asset }}
+            dest: /var/cache/hyperi-developer/fj.d
+            include: [fj]
+            remote_src: true
+
+        - name: Place fj in /usr/local/bin
+          ansible.builtin.copy:
+            src: /var/cache/hyperi-developer/fj.d/fj
+            dest: /usr/local/bin/fj
+            remote_src: true
+            owner: root
+            group: root
+            mode: '0755'
+
+  rescue:
+    - name: Record that fj did not install
+      # noqa: var-naming[no-role-prefix] -- deploy_warnings is the shared
+      # accumulator playbooks/main.yml reports from. See docs/resilient-deploy.md.
+      ansible.builtin.set_fact:
+        deploy_warnings: >-
+          {{ deploy_warnings | default([])
+             + ['fj: ' ~ (ansible_failed_result.msg | default('download failed'))] }}
+
+  when: ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
+
+- name: Install fj (Forgejo CLI) (macOS)
+  community.general.homebrew:
+    name: forgejo-cli
+    state: present
+  become: false
+  environment: "{{ homebrew_env }}"
+  when: ansible_facts['distribution'] == 'MacOSX'

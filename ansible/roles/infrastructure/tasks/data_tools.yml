@@ -1,5 +1,5 @@
 ---
-# Data platform tools (Vector, ClickHouse, Confluent CLI, rpk, valkey-cli)
+# Data platform tools (Vector, ClickHouse, Confluent CLI, rpk, kcat, valkey-cli)
 #
 # macOS notes:
 # - Vector: skipped -- removed from homebrew-core; would need an unofficial
@@ -658,6 +658,35 @@
   become: false
   environment: "{{ homebrew_env }}"
   when: ansible_facts['distribution'] == 'MacOSX'
+
+# ============================================================================
+# KCAT - Kafka producer, consumer and metadata CLI (data group)
+# ============================================================================
+# Upstream has not released since 1.7.0 (2021). It stays because scalo's kafka
+# tool config, the dfe toolbox and the DFE docs drive kcat, and each distro
+# patches its own package.
+- name: Install kcat
+  block:
+    - name: Install kcat (Linux)
+      ansible.builtin.package:
+        name: kcat
+        state: present
+      when: ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
+
+    - name: Install kcat via Homebrew (macOS)
+      community.general.homebrew:
+        name: kcat
+        state: present
+      become: false
+      environment: "{{ homebrew_env }}"
+      when: ansible_facts['distribution'] == 'MacOSX'
+
+  rescue:
+    - name: Record that kcat did not install
+      ansible.builtin.set_fact:
+        deploy_warnings: >-
+          {{ deploy_warnings | default([])
+             + ['kcat: ' ~ (ansible_failed_result.msg | default('install failed'))] }}
 
 # ============================================================================
 # VALKEY-CLI - Valkey client (data group)
