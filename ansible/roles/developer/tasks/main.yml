@@ -30,6 +30,14 @@
       tags: ['developer', 'repository']
   tags: ['developer', 'repository']
 
+- name: Install the NVIDIA driver on hosts with an NVIDIA GPU
+  ansible.builtin.include_tasks:
+    file: nvidia.yml
+    apply:
+      tags: ['developer', 'nvidia']
+  tags: ['developer', 'nvidia']
+  when: ansible_facts['distribution'] == 'Ubuntu'
+
 # Tombstones (removing retired tools) are OPT-IN (`never`), not part of the base
 # run. Deleting a person's tools is a HyperI-fleet action -- the generic
 # `developer` base is designed to be additive and leave a stranger's machine
