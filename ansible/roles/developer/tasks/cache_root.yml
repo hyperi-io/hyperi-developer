@@ -1,0 +1,57 @@
+---
+# The user's half of developer_cache_root. The docker and containerd roots move
+# in docker.yml, because the move has to follow the package install.
+
+- name: Look up the cache volume mount
+  ansible.builtin.command:
+    cmd: findmnt --noheadings --mountpoint {{ developer_cache_root | quote }}
+  register: developer_cache_mount
+  changed_when: false
+  failed_when: developer_cache_mount.rc not in [0, 1]
+  check_mode: false
+
+# The mount itself is the host's: a VM gets its own disk, a workstation a bind
+# mount. Writing here without it fills the root filesystem instead.
+- name: Assert the cache root is a mounted volume
+  ansible.builtin.assert:
+    that: developer_cache_mount.rc == 0
+    fail_msg: >-
+      developer_cache_root is {{ developer_cache_root }}, but nothing is mounted
+      there. Mount the cache volume first, or leave developer_cache_root empty.
+    quiet: true
+
+- name: Create the user cache directories on the cache volume
+  ansible.builtin.file:
+    path: "{{ developer_cache_root }}/{{ item.name }}"
+    state: directory
+    owner: "{{ actual_user }}"
+    group: "{{ actual_user }}"
+    mode: "{{ item.mode }}"
+  loop: "{{ developer_cache_user_dirs }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Create the uv config directory
+  ansible.builtin.file:
+    path: "{{ user_home }}/.config/uv"
+    state: directory
+    owner: "{{ actual_user }}"
+    group: "{{ actual_user }}"
+    mode: '0755'
+
+# link-mode copy: uv cannot hardlink across mount points, so a cache on its own
+# volume warns and falls back on every install without it.
+- name: Point uv's cache at the cache volume
+  ansible.builtin.lineinfile:
+    path: "{{ user_home }}/.config/uv/uv.toml"
+    regexp: '^{{ item.key }}\s*='
+    line: '{{ item.key }} = "{{ item.value }}"'
+    create: true
+    owner: "{{ actual_user }}"
+    group: "{{ actual_user }}"
+    mode: '0644'
+  loop:
+    - { key: cache-dir, value: "{{ developer_cache_root }}/uv" }
+    - { key: link-mode, value: copy }
+  loop_control:
+    label: "{{ item.key }}"

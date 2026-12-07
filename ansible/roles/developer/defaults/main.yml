@@ -20,6 +20,18 @@ supported_distros:
 min_fedora_version: 43
 min_ubuntu_version: "24.04"
 
+# A dedicated cache volume (e.g. /cache) the host mounts itself. Empty keeps
+# every cache in its default place. Set it in local-config/vars.yml.
+developer_cache_root: ""
+developer_cache_user_dirs:
+  - { name: cargo-targets, mode: '0755' }
+  - { name: ccache, mode: '0755' }
+  - { name: hyperi-rust-build, mode: '0755' }
+  - { name: offload, mode: '0755' }
+  - { name: rustup, mode: '0755' }
+  - { name: sccache, mode: '0775' }
+  - { name: uv, mode: '0755' }
+
 # Docker configuration
 docker_users:
   - "{{ ansible_facts['user_id'] }}"
