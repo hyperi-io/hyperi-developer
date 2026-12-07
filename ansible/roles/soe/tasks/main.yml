@@ -113,6 +113,17 @@
       tags: ['soe', 'telemetry-disable']
   tags: ['soe', 'telemetry-disable']
 
+# Frees the crash kernel's RAM reservation from the next boot.
+- name: Disable kdump
+  ansible.builtin.include_tasks:
+    file: kdump.yml
+    apply:
+      tags: ['soe', 'kdump']
+  tags: ['soe', 'kdump']
+  when:
+    - ansible_facts['distribution'] == 'Ubuntu'
+    - soe_kdump_disable | bool
+
 - name: Verify SOE tools installation
   ansible.builtin.include_tasks:
     file: verify.yml

@@ -60,3 +60,6 @@ soe_local_redpanda_seastar_memory: 700M
 # distro's interactive shell rc so every account gets it; 'user' writes to the
 # invoking user's rc instead and needs no root.
 soe_ls_colour_scope: system
+
+# Turn kdump off and drop its boot-time crash kernel RAM reservation (Ubuntu).
+soe_kdump_disable: true
