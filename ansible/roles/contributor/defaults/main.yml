@@ -1,0 +1,3 @@
+---
+# hyperi-ci's requires-python floor. Raise it when a hyperi-ci release raises it.
+contributor_hyperi_ci_python: ">=3.15"
