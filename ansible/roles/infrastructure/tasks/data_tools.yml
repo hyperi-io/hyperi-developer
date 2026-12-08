@@ -41,6 +41,7 @@
         gpgcheck: true
         repo_gpgcheck: true
         gpgkey:
+          - "{{ infrastructure_vector_key_url }}"
           - https://keys.datadoghq.com/DATADOG_RPM_KEY_CURRENT.public
           - https://keys.datadoghq.com/DATADOG_RPM_KEY_B01082D3.public
           - https://keys.datadoghq.com/DATADOG_RPM_KEY_FD4BF915.public
@@ -53,27 +54,66 @@
   when: ansible_facts['distribution'] == 'Fedora'
 
 - name: Install Vector (Ubuntu)
+  vars:
+    infrastructure_vector_key_dir: /usr/share/keyrings/vector-keys
+    infrastructure_vector_keys:
+      - "{{ infrastructure_vector_key_url }}"
+      - https://keys.datadoghq.com/DATADOG_APT_KEY_CURRENT.public
+      - https://keys.datadoghq.com/DATADOG_APT_KEY_C0962C7D.public
+      - https://keys.datadoghq.com/DATADOG_APT_KEY_F14F620E.public
   block:
-    - name: Download Datadog APT GPG keys for Vector
-      ansible.builtin.get_url:
-        url: "{{ item.url }}"
-        dest: "{{ item.dest }}"
-        mode: '0644'
-      loop:
-        - url: https://keys.datadoghq.com/DATADOG_APT_KEY_CURRENT.public
-          dest: /tmp/vector-current.pub
-        - url: https://keys.datadoghq.com/DATADOG_APT_KEY_C0962C7D.public
-          dest: /tmp/vector-C0962C7D.pub
-        - url: https://keys.datadoghq.com/DATADOG_APT_KEY_F14F620E.public
-          dest: /tmp/vector-F14F620E.pub
+    - name: Create the Vector key directory
+      ansible.builtin.file:
+        path: "{{ infrastructure_vector_key_dir }}"
+        state: directory
+        mode: '0755'
 
-    - name: Create Datadog keyring for Vector
+    # force: a re-published key file lands on the next run, not only the first.
+    - name: Download the Vector repository signing keys
+      ansible.builtin.get_url:
+        url: "{{ item }}"
+        dest: "{{ infrastructure_vector_key_dir }}/{{ item | basename }}"
+        mode: '0644'
+        force: true
+      loop: "{{ infrastructure_vector_keys }}"
+      register: infrastructure_vector_key_downloads
+
+    - name: Read the Vector key's fingerprints
+      ansible.builtin.command:
+        argv:
+          - gpg
+          - --show-keys
+          - --with-colons
+          - "{{ infrastructure_vector_key_dir }}/{{ infrastructure_vector_key_url | basename }}"
+      register: infrastructure_vector_key_info
+      changed_when: false
+
+    - name: Check the Vector key against its pinned fingerprint
+      ansible.builtin.assert:
+        that: >-
+          ('fpr:::::::::' ~ infrastructure_vector_key_fingerprint ~ ':')
+          in infrastructure_vector_key_info.stdout
+        fail_msg: >-
+          {{ infrastructure_vector_key_url }} is not the key with fingerprint
+          {{ infrastructure_vector_key_fingerprint }}.
+
+    - name: Check for the Vector keyring
+      ansible.builtin.stat:
+        path: /usr/share/keyrings/datadog-archive-keyring.gpg
+      register: infrastructure_vector_keyring
+
+    # One keyring holds the old Datadog keys and the new Vector key, so packages
+    # signed by either verify.
+    - name: Build the Vector keyring
       ansible.builtin.shell: |
-        cat /tmp/vector-current.pub /tmp/vector-C0962C7D.pub /tmp/vector-F14F620E.pub | \
-          gpg --dearmor --output /usr/share/keyrings/datadog-archive-keyring.gpg
+        set -o pipefail
+        cat {{ infrastructure_vector_keys | map('basename') | map('regex_replace', '^', infrastructure_vector_key_dir ~ '/') | join(' ') }} | \
+          gpg --dearmor --yes --output /usr/share/keyrings/datadog-archive-keyring.gpg
         chmod 644 /usr/share/keyrings/datadog-archive-keyring.gpg
       args:
-        creates: /usr/share/keyrings/datadog-archive-keyring.gpg
+        executable: /bin/bash
+      changed_when: true
+      when: infrastructure_vector_key_downloads.changed or not infrastructure_vector_keyring.stat.exists
 
     # A host provisioned by an older revision carries the .list beside the
     # .sources this writes, and apt then reads the repo twice.

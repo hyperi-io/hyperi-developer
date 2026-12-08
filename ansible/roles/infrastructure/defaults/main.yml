@@ -48,3 +48,8 @@ infrastructure_aws_vault_repo: ByteNess/aws-vault
 
 # kubectx and kubens on Fedora, which packages neither.
 infrastructure_kubectx_repo: ahmetb/kubectx
+
+# Vector's APT and YUM repositories sign with this key from 2026-12-08. The
+# fingerprint is the one Vector's own setup script pins.
+infrastructure_vector_key_url: https://install.datadoghq.com/vector/keys/vector-packages.asc
+infrastructure_vector_key_fingerprint: FBC83025C7F26E39DBCCDCD9ED518768DAA61968  # gitleaks:allow -- public key fingerprint
