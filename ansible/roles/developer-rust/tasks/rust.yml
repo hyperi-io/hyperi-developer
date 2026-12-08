@@ -436,6 +436,19 @@
         - ansible_facts['distribution'] == 'Ubuntu'
         - not developer_rust_confluent_clients_repo_pending
 
+    # rdkafka.pc lists these under Requires.private, but Confluent's
+    # librdkafka-dev does not depend on them, so pkg-config fails without them.
+    - name: Install the dev libraries rdkafka.pc requires (Ubuntu)
+      ansible.builtin.apt:
+        name:
+          - zlib1g-dev
+          - libssl-dev
+          - libsasl2-dev
+          - libzstd-dev
+          - libcurl4-openssl-dev
+        state: present
+      when: ansible_facts['distribution'] == 'Ubuntu'
+
     - name: Check for Fedora's own librdkafka (Fedora)
       ansible.builtin.command:
         argv: [rpm, -q, librdkafka]
