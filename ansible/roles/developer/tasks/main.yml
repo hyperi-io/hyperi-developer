@@ -23,6 +23,14 @@
   tags: ['developer', 'apparmor']
   when: ansible_facts['distribution'] == 'Ubuntu'
 
+- name: Allow perf profiling of your own processes
+  ansible.builtin.include_tasks:
+    file: perf_events.yml
+    apply:
+      tags: ['developer', 'perf']
+  tags: ['developer', 'perf']
+  when: ansible_facts['system'] == 'Linux'
+
 - name: Configure OS repositories (mirrors, fastestmirror)
   ansible.builtin.include_tasks:
     file: repository.yml
