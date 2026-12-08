@@ -25,9 +25,12 @@
 # in place, not skipped when already present. `uv tool install --upgrade`
 # installs it if missing and pulls the latest PyPI release if present, so a
 # staff/contributor box that ran an earlier version does not stay pinned to it.
+#
+# --python, because uv otherwise builds the tool env on its default interpreter,
+# and a release whose Python floor that interpreter misses fails to resolve.
 - name: Install or upgrade hyperi-ci to the latest release
   ansible.builtin.command:
-    cmd: uv tool install --upgrade hyperi-ci
+    argv: [uv, tool, install, --upgrade, --python, "{{ contributor_hyperi_ci_python }}", hyperi-ci]
   become: "{{ ansible_facts['distribution'] != 'MacOSX' }}"
   become_user: "{{ actual_user if ansible_facts['distribution'] != 'MacOSX' else omit }}"
   environment:
