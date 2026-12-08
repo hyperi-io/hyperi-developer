@@ -1,0 +1,22 @@
+---
+# Lets developers run `perf record` on their own processes. The devex desktop
+# templates carry the server hardening value (3), which blocks perf for every
+# user. The file sorts after 99-server-hardening.conf so it wins at boot.
+
+- name: Set kernel.perf_event_paranoid for developer profiling
+  ansible.builtin.copy:
+    content: |
+      # Managed by hyperi-developer: perf for your own processes, no kernel profiling.
+      # At 2 plain `perf record -g` fails (it wants kernel stacks): use --call-graph fp --user-callchains.
+      kernel.perf_event_paranoid = {{ developer_perf_event_paranoid }}
+    dest: /etc/sysctl.d/99-zz-developer-perf.conf
+    owner: root
+    group: root
+    mode: '0644'
+  register: developer_perf_sysctl
+
+- name: Apply kernel.perf_event_paranoid now
+  ansible.builtin.command:
+    cmd: sysctl -p /etc/sysctl.d/99-zz-developer-perf.conf
+  when: developer_perf_sysctl.changed
+  changed_when: true

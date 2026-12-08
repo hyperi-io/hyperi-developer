@@ -128,3 +128,7 @@ background_file: "default-background.svg"
 # Empty string = skip all regional customisation (default).
 # Use --tags region to apply, or set the variable and run with desktop tag.
 desktop_region: ""
+
+# kernel.perf_event_paranoid on Linux: 2 allows perf on your own processes and
+# keeps kernel profiling off.
+developer_perf_event_paranoid: 2
