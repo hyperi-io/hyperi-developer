@@ -451,10 +451,14 @@
     # failed_when: false -- an install run from a tarball rather than a git
     # clone must not lose an otherwise-successful run over a stamp field.
     # stdout falls back to 'unknown' below when this did not succeed.
+    # Runs on the controller: the checkout being applied lives there, and a
+    # remote host may hold an older checkout at the same path.
     - name: Record the git SHA that was applied
       ansible.builtin.command:
         cmd: git rev-parse HEAD
         chdir: "{{ hyperi_developer_repo_root }}"
+      delegate_to: localhost
+      become: false
       register: hyperi_developer_applied_sha
       changed_when: false
       failed_when: false
