@@ -16,4 +16,6 @@ galaxy_info:
 # admin-scripts) stay off -- they gate on ansible_run_tags, not propagation.
 dependencies:
   - role: developer
+    tags: ['developer']
   - role: infrastructure
+    tags: ['infrastructure', 'never']

@@ -4,3 +4,4 @@
 
 dependencies:
   - role: developer
+    tags: ['developer']

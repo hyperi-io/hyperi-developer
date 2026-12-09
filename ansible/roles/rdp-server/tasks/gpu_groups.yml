@@ -15,27 +15,47 @@
     - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
     - has_gnome
 
-- name: Detect GPU PCI vendor IDs from DRM cards
+# PCI sysfs lists a GPU before any driver binds, unlike /sys/class/drm. Each
+# line is "<boot_vga> <vendor> <slot> <render node or ->".
+- name: List the display controllers on the PCI bus
   ansible.builtin.shell:
-    cmd: "set -o pipefail && cat /sys/class/drm/card[0-9]*/device/vendor 2>/dev/null | sort -u"
+    cmd: |
+      for dev in /sys/bus/pci/devices/*; do
+        case "$(cat "$dev/class")" in 0x03*) ;; *) continue ;; esac
+        case "$(cat "$dev/vendor")" in
+          0x8086) vendor=intel ;; 0x1002) vendor=amd ;; 0x10de) vendor=nvidia ;;
+          0x1af4) vendor=virtio ;; *) vendor=other ;;
+        esac
+        node=-
+        for render in "$dev"/drm/renderD*; do [ -e "$render" ] && node="${render##*/}"; done
+        echo "$(cat "$dev/boot_vga" 2>/dev/null || echo 0) $vendor ${dev##*/} $node"
+      done
     executable: /bin/bash
-  register: rdp_gpu_vendor_ids
+  register: rdp_gpu_pci
   changed_when: false
   failed_when: false
+  check_mode: false
   when:
     - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
     - has_gnome
-    - dri_device.stat.exists | default(false)
 
-# Vendor IDs: 0x8086 Intel, 0x1002 AMD, 0x10de NVIDIA, 0x1af4 virtio
-- name: Set GPU vendor fact
+# GRD encodes on the GPU mutter renders on, which is the boot VGA device unless
+# a udev rule says otherwise.
+- name: Set the GPU facts, with the encode GPU first
   ansible.builtin.set_fact:
-    rdp_gpu_vendor: >-
-      {{ 'intel'  if '0x8086' in (rdp_gpu_vendor_ids.stdout | default(''))
-         else 'amd'    if '0x1002' in (rdp_gpu_vendor_ids.stdout | default(''))
-         else 'nvidia' if '0x10de' in (rdp_gpu_vendor_ids.stdout | default(''))
-         else 'virtio' if '0x1af4' in (rdp_gpu_vendor_ids.stdout | default(''))
-         else 'none' }}
+    rdp_gpu_vendors: "{{ rdp_gpu_pci.stdout_lines | default([]) | map('split') | map(attribute=1) | unique | list }}"
+    rdp_gpu_primary: >-
+      {{ ((rdp_gpu_pci.stdout_lines | default([]) | select('match', '1 ') | list)
+          + (rdp_gpu_pci.stdout_lines | default([]))
+          + ['0 none - -']) | first | split }}
+  when:
+    - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
+    - has_gnome
+
+- name: Set the encode GPU's vendor and render node
+  ansible.builtin.set_fact:
+    rdp_gpu_vendor: "{{ rdp_gpu_primary[1] }}"
+    rdp_gpu_render_node: "{{ rdp_gpu_primary[3] }}"
   when:
     - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
     - has_gnome
@@ -81,7 +101,8 @@
 - name: Display GPU detection status
   ansible.builtin.debug:
     msg: |
-      GPU vendor: {{ rdp_gpu_vendor | default('unknown') }}
+      GPUs: {{ rdp_gpu_vendors | default([]) | join(', ') or 'none' }}
+      Encode GPU: {{ rdp_gpu_vendor | default('unknown') }} at {{ rdp_gpu_primary[2] | default('-') }} ({{ rdp_gpu_render_node | default('-') }})
       Class: {{ 'VM (virtio)' if ansible_facts['virtualization_role'] == 'guest' else 'physical' }}
       /dev/dri: {{ 'PRESENT' if dri_device.stat.exists | default(false) else 'ABSENT (software encode)' }}
       GPU access: gnome-remote-desktop in render/video groups (no world-open rule)

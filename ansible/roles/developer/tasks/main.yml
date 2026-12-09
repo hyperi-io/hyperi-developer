@@ -39,8 +39,8 @@
   tags: ['developer', 'repository']
 
 - name: Install the NVIDIA driver on hosts with an NVIDIA GPU
-  ansible.builtin.include_tasks:
-    file: nvidia.yml
+  ansible.builtin.include_role:
+    name: nvidia_driver
     apply:
       tags: ['developer', 'nvidia']
   tags: ['developer', 'nvidia']

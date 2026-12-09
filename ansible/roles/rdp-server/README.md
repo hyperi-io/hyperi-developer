@@ -187,14 +187,20 @@ The user unit needs the `RLIMIT_NICE` headroom in
 `/etc/security/limits.d/50-rdp-nice.conf`, or systemd silently runs it at 0. The
 system dconf profile also sets the repeat delay to 800 ms.
 
-GRD 50 picks hardware encode by itself and has no setting for it. Its paths are
+GRD picks hardware encode by itself and has no setting for it. Its paths are
 NVENC (`libnvidia-encode.so.1` plus `libcuda.so.1`) and VA-API
-(`VAProfileH264High` encode plus a hardware Vulkan device). The role installs
-the Mesa VA and Vulkan drivers, adds Intel's VA driver on Intel, and reports
-which path works by probing those APIs. It never checks the vendor, so virtual,
-passthrough and bare-metal GPUs get the same test. A virtio-gpu VM has no path:
-virgl carries OpenGL only. Some cards have no encoder at all (Navi 24: RX 6400,
-RX 6500 XT).
+(`VAProfileH264High` encode plus a hardware Vulkan device). It encodes on the
+GPU mutter renders on, which the role takes to be the PCI boot VGA device, else
+the first display controller.
+
+The role wires encode up only on GRD 50.2 or later: 50.1 fixed a black screen
+on NVIDIA and 50.2 re-enabled VA-API on amdgpu. Older GRD stays on software RFX.
+For an Intel, AMD or NVIDIA encode GPU it installs the Mesa VA and Vulkan
+drivers, Intel's VA driver on Intel, and the `nvidia_driver` role's driver on
+NVIDIA (Ubuntu only, Fedora needs RPM Fusion's akmod-nvidia). It then probes
+those APIs on that GPU's render node and reports the path GRD will take. A
+virtio-gpu VM has no path: virgl carries OpenGL only. Some cards have no
+encoder at all (Navi 24: RX 6400, RX 6500 XT).
 
 Restarting the system daemon under a live session orphans it until a reboot --
 every reconnect fails with `Could not get session id` (upstream

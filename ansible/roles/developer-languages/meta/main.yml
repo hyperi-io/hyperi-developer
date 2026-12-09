@@ -16,8 +16,14 @@ galaxy_info:
 # developer-typescript pulls developer-node; developer-python pulls astral.
 dependencies:
   - role: developer-rust
+    tags: ['developer-rust', 'never']
   - role: developer-go
+    tags: ['developer-go', 'never']
   - role: developer-python
+    tags: ['developer-python', 'never']
   - role: developer-node
+    tags: ['developer-node', 'never']
   - role: developer-typescript
+    tags: ['developer-typescript', 'never']
   - role: developer-c
+    tags: ['developer-c', 'never']
