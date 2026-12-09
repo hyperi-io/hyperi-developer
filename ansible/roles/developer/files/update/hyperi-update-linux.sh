@@ -500,16 +500,6 @@ else
     skip "fwupd not installed"
 fi
 
-# --- uv tools --------------------------------------------------------------
-# CLI tools installed via `uv tool install` (e.g. gnome-extensions-cli).
-# Run as the normal user (NOT sudo) so it updates the user's tools.
-section "uv tools"
-if have uv; then
-    run "uv tool upgrade --all" uv tool upgrade --all
-else
-    skip "uv not found"
-fi
-
 # --- uv-managed Pythons ----------------------------------------------------
 # Nothing else moves a uv-installed Python to a newer patch. `uv python upgrade`
 # touches only the minors already installed and, without --default, adds no
@@ -522,6 +512,25 @@ elif [[ "$(uv python list --only-installed --managed-python --output-format json
     skip "uv manages no Pythons"
 else
     run "uv python upgrade" uv python upgrade
+fi
+
+# --- uv tools --------------------------------------------------------------
+# CLI tools installed via `uv tool install` (e.g. gnome-extensions-cli).
+# Run as the normal user (NOT sudo) so it updates the user's tools.
+section "uv tools"
+if have uv; then
+    # A venv that lost its Python fails every upgrade until it is reinstalled.
+    while IFS= read -r uv_warning; do
+        [[ "$uv_warning" == *'Invalid environment at `'* ]] || continue
+        broken_tool="${uv_warning#*Invalid environment at \`}"
+        broken_tool="${broken_tool%%\`*}"
+        broken_tool="${broken_tool##*/}"
+        run "uv tool install --force $broken_tool" uv tool install --force "$broken_tool"
+    done < <(uv tool list 2>&1 >/dev/null)
+    unset uv_warning broken_tool
+    run "uv tool upgrade --all" uv tool upgrade --all
+else
+    skip "uv not found"
 fi
 
 # --- rustup toolchains -----------------------------------------------------
