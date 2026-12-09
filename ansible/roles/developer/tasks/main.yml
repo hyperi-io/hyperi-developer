@@ -103,6 +103,15 @@
       tags: ['developer', 'git']
   tags: ['developer', 'git']
 
+# After git.yml and utilities.yml, which install gh and secret-tool.
+- name: Keep developer credentials out of the GUI keyring
+  ansible.builtin.include_tasks:
+    file: credential_stores.yml
+    apply:
+      tags: ['developer', 'credential-stores']
+  tags: ['developer', 'credential-stores']
+  when: ansible_facts['system'] == 'Linux'
+
 # Node is core tooling, not a JS-developer extra: semantic-release, hyperi-ci
 # and our own scripts all need it, so a Rust or Python developer who never
 # selects a JS tag still gets it. developer-node layers the JS/TS extras on top.

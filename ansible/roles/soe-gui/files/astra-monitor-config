@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Apply the HyperI Astra Monitor layout, fitted to this host's GPUs and disks.
+
+Astra restores every setting from its saved profile when it loads, so each value
+is written to the profile as well as to the live key, or the next login undoes it.
+"""
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+
+from gi.repository import GLib
+
+BASE = "/org/gnome/shell/extensions/astra-monitor/"
+
+# Header: CPU and memory, then bars for the root disk's usage and read/write load.
+# The figures are in its tooltip.
+LAYOUT = {
+    "processor-header-show": True,
+    "memory-header-show": True,
+    "network-header-show": False,
+    "gpu-header-show": False,
+    "sensors-header-show": False,
+    "storage-header-show": True,
+    "storage-header-bars": True,
+    "storage-header-io-bars": True,
+    "storage-header-free": False,
+    "storage-header-io": False,
+    "storage-header-percentage": False,
+    "storage-header-value": False,
+    "storage-header-graph": False,
+    "storage-header-tooltip-free": True,
+    "storage-header-tooltip-io": True,
+    # The root disk's icon turns the alert colour at 90% used or under 20 GB (in MB) free.
+    "storage-header-percentage-icon-alert-threshold": 90,
+    "storage-header-free-icon-alert-threshold": 20000,
+}
+
+# Red is left to the alert colours: Astra's second series (CPU system time, disk and
+# network writes) defaults to it, and a busy disk is not an error.
+SECOND_SERIES = "rgba(150,110,230,1.0)"
+LAYOUT.update({key: SECOND_SERIES for key in (
+    "processor-header-graph-color2", "processor-header-bars-color2",
+    "storage-header-io-bars-color2", "storage-header-io-graph-color2", "storage-menu-arrow-color2",
+    "network-header-io-bars-color2", "network-header-io-graph-color2", "network-menu-arrow-color2",
+)})
+
+GPU_LINE = re.compile(
+    r"^([0-9a-f]{4}:[0-9a-f]{2}):([0-9a-f]{2})\.([0-9a-f]) .*\[03(?:00|02|80)\]: "
+    r".*\[([0-9a-f]{4}):([0-9a-f]{4})\]"
+)
+# The tool Astra reads each vendor's figures through. None: it reads them itself.
+GPU_READERS = {"10de": "nvidia-smi", "1002": "amdgpu_top", "8086": None}
+
+# Besides root, a disk is shown when it is at least this share of the biggest one.
+LARGE_DISK_SHARE = 1 / 3
+
+
+def run(*args: str) -> str:
+    return subprocess.run(
+        args, capture_output=True, text=True, encoding="utf-8", errors="replace", check=True
+    ).stdout
+
+
+def read_string(key: str) -> str:
+    raw = run("dconf", "read", BASE + key).strip()
+    return GLib.Variant.parse(None, raw, None, None).get_string() if raw else ""
+
+
+def as_variant(value: object) -> GLib.Variant:
+    if isinstance(value, bool):
+        return GLib.Variant("b", value)
+    if isinstance(value, int):
+        return GLib.Variant("i", value)
+    return GLib.Variant("s", value)
+
+
+def readable_gpus() -> list[dict]:
+    if not shutil.which("lspci"):
+        return []
+    gpus = []
+    for line in run("lspci", "-Dnn").splitlines():
+        match = GPU_LINE.match(line)
+        if not match:
+            continue
+        domain, bus, slot, vendor, product = match.groups()
+        reader = GPU_READERS.get(vendor, "")
+        if reader == "" or (reader and not shutil.which(reader)):
+            continue
+        gpus.append({"domain": domain, "bus": bus, "slot": slot,
+                     "vendorId": vendor, "productId": product, "monitor": True})
+    return gpus
+
+
+def gpu_settings() -> dict:
+    """A GPU list already chosen in Astra's prefs is kept."""
+    try:
+        if json.loads(read_string("gpu-data") or "[]"):
+            return {}
+    except ValueError:
+        pass
+    gpus = readable_gpus()
+    # With no readable GPU the processor menu's GPU row would spin for ever.
+    return {"gpu-data": json.dumps(gpus, separators=(",", ":")), "processor-gpu": bool(gpus)}
+
+
+def leaves(device: dict):
+    """Astra lists only the leaves of the block device tree."""
+    children = device.get("children") or []
+    if not children:
+        yield device
+    for child in children:
+        yield from leaves(child)
+
+
+def disk_settings() -> dict:
+    # NAME, or lsblk prints a flat list with no partitions under their disks.
+    tree = json.loads(run("lsblk", "-Jb", "-o", "NAME,ID,KNAME,TYPE,FSTYPE,MOUNTPOINTS,SIZE"))
+    devices = [leaf for top in tree["blockdevices"] for leaf in leaves(top) if leaf["type"] != "loop"]
+    mounted = [d for d in devices
+               if d["id"] and d["fstype"] != "swap" and any(m for m in d["mountpoints"] or [])]
+    if not mounted:
+        return {}
+    biggest = max(mounted, key=lambda d: d["size"])
+    root = next((d for d in mounted if "/" in d["mountpoints"]), biggest)
+    shown = {root["kname"]} | {d["kname"] for d in mounted
+                               if d["size"] >= biggest["size"] * LARGE_DISK_SHARE}
+    ignored = sorted(d["kname"] for d in devices if d["kname"] not in shown)
+    # The main disk heads the menu and is the one the header reports.
+    return {"storage-main": root["id"],
+            "storage-ignored": json.dumps(ignored, separators=(",", ":")),
+            "storage-ignored-regex": ""}
+
+
+def main(argv: list[str]) -> int:
+    # --detect refits the GPUs and disks only, leaving the header layout to the user.
+    layout = {} if "--detect" in argv else LAYOUT
+    wanted = {**layout, **gpu_settings(), **disk_settings()}
+
+    profiles_raw = read_string("profiles")
+    profiles = json.loads(profiles_raw) if profiles_raw else {}
+    profile = profiles.get(read_string("current-profile") or "default")
+
+    live = {key: value for key, value in wanted.items()
+            if run("dconf", "read", BASE + key).strip() != as_variant(value).print_(False)}
+    saved = {key: value for key, value in wanted.items()
+             if profile is not None and profile.get(key) != value}
+    if saved:
+        profile.update(saved)
+        run("dconf", "write", BASE + "profiles",
+            as_variant(json.dumps(profiles, separators=(",", ":"))).print_(False))
+    for key, value in live.items():
+        run("dconf", "write", BASE + key, as_variant(value).print_(False))
+    if live or saved:
+        print("Astra Monitor: set " + ", ".join(sorted(live.keys() | saved.keys())))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

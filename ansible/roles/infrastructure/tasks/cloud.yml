@@ -339,6 +339,17 @@
 
   when: ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
 
+# The file backend (~/.awsvault/keys) asks for its passphrase in the terminal,
+# where the keyring backend raised a GUI unlock prompt.
+- name: Keep aws-vault credentials in its file backend (Linux)
+  ansible.builtin.copy:
+    dest: /etc/profile.d/aws-vault-backend.sh
+    content: "export AWS_VAULT_BACKEND=file\n"
+    owner: root
+    group: root
+    mode: '0644'
+  when: ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
+
 # ============================================================================
 # HELM (Linux - Helm's apt repo on Ubuntu, Fedora's own package on Fedora)
 # ============================================================================

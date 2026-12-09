@@ -1,0 +1,10 @@
+[Unit]
+Description=Refit Astra Monitor when a disk is added or removed
+ConditionPathExists=|%h/.local/share/gnome-shell/extensions/monitor@astraext.github.io
+ConditionPathExists=|/usr/share/gnome-shell/extensions/monitor@astraext.github.io
+
+[Path]
+PathChanged=/dev/disk/by-id
+
+[Install]
+WantedBy=graphical-session.target

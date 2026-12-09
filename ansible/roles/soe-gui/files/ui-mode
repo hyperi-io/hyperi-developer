@@ -33,6 +33,7 @@ FORCE_MODE=false
 
 # Extension IDs
 readonly EXT_ASTRA_MONITOR="monitor@astraext.github.io"
+readonly ASTRA_CONFIG="/usr/local/sbin/astra-monitor-config"
 readonly EXT_DASH_TO_PANEL="dash-to-panel@jderose9.github.com"
 readonly EXT_DASH_TO_DOCK="dash-to-dock@micxgx.gmail.com"
 readonly EXT_LOGO_MENU="logomenu@aryan_k"
@@ -591,13 +592,10 @@ configure_common_settings() {
     # Enable extensions globally
     dconf_set "/org/gnome/shell/disable-user-extensions" "false"
 
-    # Configure Astra Monitor
-    dconf_set "/org/gnome/shell/extensions/astra-monitor/processor-header-show" "true"
-    dconf_set "/org/gnome/shell/extensions/astra-monitor/memory-header-show" "true"
-    dconf_set "/org/gnome/shell/extensions/astra-monitor/storage-header-show" "false"
-    dconf_set "/org/gnome/shell/extensions/astra-monitor/network-header-show" "false"
-    dconf_set "/org/gnome/shell/extensions/astra-monitor/gpu-header-show" "false"
-    dconf_set "/org/gnome/shell/extensions/astra-monitor/sensors-header-show" "false"
+    # Astra Monitor's layout, GPUs and disks. It writes Astra's saved profile too.
+    if [[ -x "${ASTRA_CONFIG}" ]]; then
+        "${ASTRA_CONFIG}" || print_warn "Astra Monitor configuration failed"
+    fi
 
     # Dark theme preference
     dconf_set "/org/gnome/desktop/interface/color-scheme" "'prefer-dark'"
