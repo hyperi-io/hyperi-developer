@@ -108,7 +108,7 @@
     - has_gnome | default(false)
     - ansible_facts['distribution'] in ['Ubuntu', 'Fedora']
 
-- name: Deploy ui-mode utility to /usr/local/sbin
+- name: Deploy ui-mode to /usr/local/sbin
   ansible.builtin.copy:
     src: ui-mode
     dest: /usr/local/sbin/ui-mode
@@ -152,6 +152,65 @@
   when:
     - has_gnome | default(false)
     - ansible_facts['distribution'] in ['Ubuntu', 'Fedora']
+
+- name: Check whether Astra Monitor is installed
+  ansible.builtin.stat:
+    path: "{{ user_home }}/.local/share/gnome-shell/extensions/monitor@astraext.github.io/metadata.json"
+  register: astra_monitor_present
+  tags: ['winlike', 'maclike', 'never']
+  when:
+    - has_gnome | default(false)
+    - ansible_facts['distribution'] in ['Ubuntu', 'Fedora']
+
+# The helper and its units refit Astra's GPUs and disks at each login and when
+# a disk comes or goes, so they exist only where Astra does.
+- name: Deploy the Astra Monitor helper and its refit units
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "{{ item.mode }}"
+    owner: root
+    group: root
+  loop:
+    - { src: astra-monitor-config, dest: /usr/local/sbin/astra-monitor-config, mode: '0755' }
+    - { src: astra-monitor-config.service, dest: /etc/systemd/user/astra-monitor-config.service, mode: '0644' }
+    - { src: astra-monitor-config.path, dest: /etc/systemd/user/astra-monitor-config.path, mode: '0644' }
+  loop_control:
+    label: "{{ item.dest }}"
+  tags: ['winlike', 'maclike', 'never']
+  when:
+    - has_gnome | default(false)
+    - ansible_facts['distribution'] in ['Ubuntu', 'Fedora']
+    - astra_monitor_present.stat.exists
+
+- name: Enable the Astra Monitor refit units for every user
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    scope: global
+    enabled: true
+  loop: [astra-monitor-config.service, astra-monitor-config.path]
+  tags: ['winlike', 'maclike', 'never']
+  when:
+    - has_gnome | default(false)
+    - ansible_facts['distribution'] in ['Ubuntu', 'Fedora']
+    - astra_monitor_present.stat.exists
+
+# Deleting the enable links as well leaves systemd nothing dangling to load.
+- name: Remove the Astra Monitor helper and its refit units where Astra is absent
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /usr/local/sbin/astra-monitor-config
+    - /etc/systemd/user/graphical-session.target.wants/astra-monitor-config.service
+    - /etc/systemd/user/graphical-session.target.wants/astra-monitor-config.path
+    - /etc/systemd/user/astra-monitor-config.service
+    - /etc/systemd/user/astra-monitor-config.path
+  tags: ['winlike', 'maclike', 'never']
+  when:
+    - has_gnome | default(false)
+    - ansible_facts['distribution'] in ['Ubuntu', 'Fedora']
+    - not astra_monitor_present.stat.exists
 
 # ============================================================================
 # WINLIKE MODE: Install Dash to Panel, remove maclike extensions
@@ -299,98 +358,8 @@
     - has_gnome | default(false)
     - ansible_facts['distribution'] in ['Ubuntu', 'Fedora']
 
-- name: Configure Astra Monitor - show CPU
-  community.general.dconf:
-    key: "/org/gnome/shell/extensions/astra-monitor/processor-header-show"
-    value: "true"
-    state: present
-  become: true
-  become_user: "{{ actual_user }}"
-  tags: ['winlike', 'maclike', 'never']
-  when:
-    - has_gnome | default(false)
-    - ansible_facts['distribution'] in ['Ubuntu', 'Fedora']
-
-- name: Configure Astra Monitor - show memory
-  community.general.dconf:
-    key: "/org/gnome/shell/extensions/astra-monitor/memory-header-show"
-    value: "true"
-    state: present
-  become: true
-  become_user: "{{ actual_user }}"
-  tags: ['winlike', 'maclike', 'never']
-  when:
-    - has_gnome | default(false)
-    - ansible_facts['distribution'] in ['Ubuntu', 'Fedora']
-
-# Storage shows a usage bar, matching the memory indicator. Every key is set
-# explicitly because Astra's storage section defaults to throughput instead --
-# the header graph is an IO graph and the usage percentage ships off.
-#
-# storage-main is deliberately absent: left alone the extension resolves the
-# root device itself, which is an nvme id on a laptop and a vda one on a VM.
-#
-# Devices are ignored by CLASS so the rule holds on bare metal and VMs alike;
-# a workstation with snaps carries 25 loop devices.
-- name: Configure Astra Monitor - storage usage indicators
-  community.general.dconf:
-    key: "/org/gnome/shell/extensions/astra-monitor/{{ item.key }}"
-    value: "{{ item.value }}"
-    state: present
-  become: true
-  become_user: "{{ actual_user }}"
-  loop:
-    - { key: storage-header-show, value: 'true' }
-    - { key: storage-header-bars, value: 'true' }
-    - { key: storage-header-percentage, value: 'false' }
-    - { key: storage-header-value, value: 'false' }
-    - { key: storage-header-free, value: 'false' }
-    - { key: storage-header-io, value: 'false' }
-    - { key: storage-header-io-bars, value: 'false' }
-    - { key: storage-header-graph, value: 'false' }
-    - { key: storage-ignored-regex, value: "'^(loop|ram|zram|sr|fd)[0-9]'" }
-  loop_control:
-    label: "{{ item.key }}"
-  tags: ['winlike', 'maclike', 'never']
-  when:
-    - has_gnome | default(false)
-    - ansible_facts['distribution'] in ['Ubuntu', 'Fedora']
-
-- name: Configure Astra Monitor - hide network
-  community.general.dconf:
-    key: "/org/gnome/shell/extensions/astra-monitor/network-header-show"
-    value: "false"
-    state: present
-  become: true
-  become_user: "{{ actual_user }}"
-  tags: ['winlike', 'maclike', 'never']
-  when:
-    - has_gnome | default(false)
-    - ansible_facts['distribution'] in ['Ubuntu', 'Fedora']
-
-- name: Configure Astra Monitor - hide GPU
-  community.general.dconf:
-    key: "/org/gnome/shell/extensions/astra-monitor/gpu-header-show"
-    value: "false"
-    state: present
-  become: true
-  become_user: "{{ actual_user }}"
-  tags: ['winlike', 'maclike', 'never']
-  when:
-    - has_gnome | default(false)
-    - ansible_facts['distribution'] in ['Ubuntu', 'Fedora']
-
-- name: Configure Astra Monitor - hide sensors
-  community.general.dconf:
-    key: "/org/gnome/shell/extensions/astra-monitor/sensors-header-show"
-    value: "false"
-    state: present
-  become: true
-  become_user: "{{ actual_user }}"
-  tags: ['winlike', 'maclike', 'never']
-  when:
-    - has_gnome | default(false)
-    - ansible_facts['distribution'] in ['Ubuntu', 'Fedora']
+# Astra Monitor's layout is set by /usr/local/sbin/astra-monitor-config, which
+# ui-mode runs, because Astra overwrites plain dconf keys from its saved profile.
 
 - name: Enable window title bar buttons (minimize, maximize, close)
   community.general.dconf:

@@ -1,0 +1,12 @@
+[Unit]
+Description=Fit Astra Monitor to this host's GPUs and disks
+After=graphical-session.target
+ConditionPathExists=|%h/.local/share/gnome-shell/extensions/monitor@astraext.github.io
+ConditionPathExists=|/usr/share/gnome-shell/extensions/monitor@astraext.github.io
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/astra-monitor-config --detect
+
+[Install]
+WantedBy=graphical-session.target

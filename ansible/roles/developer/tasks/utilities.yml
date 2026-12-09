@@ -41,6 +41,7 @@
       - skopeo                # inspect and copy images without a daemon
       - pv                    # progress on a pipe
       - wl-clipboard          # wl-copy/wl-paste: Claude Code pastes images through them on Wayland
+      - libsecret             # secret-tool: read and clear GNOME keyring entries
     state: present
   when: ansible_facts['distribution'] == 'Fedora'
 
@@ -78,6 +79,7 @@
       - pv                    # progress on a pipe
       - hurl                  # HTTP tests as plain files. Upstream's binary links libxml2.so.2, gone in 26.04
       - wl-clipboard          # wl-copy/wl-paste: Claude Code pastes images through them on Wayland
+      - libsecret-tools       # secret-tool: read and clear GNOME keyring entries
     state: present
     # Every other apt task here updates the cache first. Without it an empty or
     # stale cache fails the whole list on the first name it cannot resolve.
