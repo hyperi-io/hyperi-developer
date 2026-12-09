@@ -37,6 +37,18 @@
           Python: {{ ansible_facts['python_version'] }}
       tags: ['always']
 
+    # Without ansible/ansible.cfg (a run from another directory) discovery can pick
+    # a uv Python in the user's home, and every become task then writes root-owned
+    # bytecode into it that breaks uv for the user.
+    - name: Refuse a module Python in the user's home
+      ansible.builtin.assert:
+        that: not ansible_facts['python']['executable'].startswith(ansible_facts['user_dir'] ~ '/')
+        fail_msg: >-
+          Modules would run under {{ ansible_facts['python']['executable'] }}. Run from the
+          repo's ansible/ directory, or pass -e ansible_python_interpreter=/usr/bin/python3.
+        quiet: true
+      tags: ['always']
+
     # ========================================================================
     # ARCHITECTURE
     # ========================================================================

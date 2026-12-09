@@ -297,6 +297,26 @@ else
     exit 1
 fi
 
+# A root process using a tool from these trees (an Ansible become task picking
+# up ~/.local/bin/python3, a `sudo cargo`) leaves root-owned files the user
+# steps below can't replace, so they go back to the user first.
+section "User tool trees"
+tree_owner="$(id -un):$(id -gn)"
+trees_repaired=0
+for tree in "$HOME/.local" "$HOME/.cache/uv" "${CARGO_HOME:-$HOME/.cargo}" \
+            "${RUSTUP_HOME:-$HOME/.rustup}" "$HOME/.npm" "$HOME/.npm-global" "$HOME/go"; do
+    [[ -d "$tree" ]] || continue
+    [[ -n "$(sudo find "$tree" -xdev -uid 0 -print -quit 2>/dev/null)" ]] || continue
+    trees_repaired=1
+    if sudo chown -R --from=0 "$tree_owner" "$tree"; then
+        ok "gave root-owned files in $tree back to $tree_owner"
+    else
+        fail "chown root-owned files in $tree"
+    fi
+done
+[[ "$trees_repaired" -eq 0 ]] && ok "no root-owned files"
+unset tree tree_owner trees_repaired
+
 # --- System packages -------------------------------------------------------
 # unattended-upgrades and the apt-daily timers take the dpkg lock on their own
 # schedule. Without this wait the upgrade exits 100 and the run reports success
@@ -550,8 +570,8 @@ section "pnpm global tools"
 if have pnpm; then
     # --latest, because the roles install each global at its latest release and
     # the ranges pnpm recorded would otherwise hold them at that major. A
-    # release inside the cooldown holds every global until it ages out.
-    pnpm_out="$(env PNPM_CONFIG_MINIMUM_RELEASE_AGE="$((RELEASE_MIN_AGE * 1440))" pnpm update -g --latest 2>&1)"
+    # release inside the cooldown holds every global. No stdin, so no prompt.
+    pnpm_out="$(env PNPM_CONFIG_MINIMUM_RELEASE_AGE="$((RELEASE_MIN_AGE * 1440))" pnpm update -g --latest 2>&1 </dev/null)"
     pnpm_rc=$?
     printf '%s\n' "$pnpm_out"
     if [[ "$pnpm_rc" -eq 0 ]]; then

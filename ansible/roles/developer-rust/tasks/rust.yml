@@ -327,6 +327,14 @@
     state: present
   when: ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
 
+# Memcheck (via cargo-valgrind below), Cachegrind, Callgrind, DHAT and Massif,
+# with their cg_annotate, callgrind_annotate, ms_print and dh_view.html readers.
+- name: Install valgrind (Linux)
+  ansible.builtin.package:
+    name: valgrind
+    state: present
+  when: ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
+
 # librdkafka comes from Confluent's clients repo, the build scalo-rs images ship,
 # because the distro builds trail the Kafka protocol. `latest`, so a host that
 # already holds the distro build moves onto Confluent's.
@@ -614,11 +622,15 @@
     - {crate: cargo-semver-checks, bin: cargo-semver-checks}
     # Dependencies behind their latest release, including ones Cargo.toml pins below it.
     - {crate: cargo-outdated, bin: cargo-outdated}
+    # `cargo valgrind test`: leak and invalid-access checks over FFI and unsafe code.
+    - {crate: cargo-valgrind, bin: cargo-valgrind, linux_only: true}
   loop_control:
     label: "{{ item.crate }}"
   environment: "{{ cargo_env }}"
   become: "{{ ansible_facts['distribution'] != 'MacOSX' }}"
   become_user: "{{ actual_user if ansible_facts['distribution'] != 'MacOSX' else omit }}"
+  # valgrind has no build for current macOS.
+  when: not (item.linux_only | default(false)) or ansible_facts['system'] == 'Linux'
 
 # Coverage is cargo-llvm-cov, not cargo-tarpaulin. tarpaulin is ptrace-based and
 # therefore Linux-x86_64 only, which left a macOS developer with no coverage tool
