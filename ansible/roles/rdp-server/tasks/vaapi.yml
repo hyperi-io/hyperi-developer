@@ -1,10 +1,45 @@
 ---
-# Installs drivers and only reports, as GRD picks hardware encode itself, and probes the APIs GRD uses (NVENC, VA-API) not the GPU vendor.
+# Installs the encode GPU's drivers and reports, as GRD picks hardware encode
+# itself. The probes test the APIs GRD uses (NVENC, VA-API, Vulkan).
+
+# ============================================================================
+# GATE -- GRD below 50.2 stays on software RFX
+# ============================================================================
+# 50.1 fixed a black screen on NVIDIA and 50.2 re-enabled VA-API on amdgpu.
+
+- name: Read the gnome-remote-desktop version
+  ansible.builtin.command:
+    cmd: >-
+      {{ "dpkg-query -W -f=${Version} gnome-remote-desktop"
+         if ansible_facts['distribution'] == 'Ubuntu'
+         else "rpm -q --qf %{VERSION} gnome-remote-desktop" }}
+  register: rdp_grd_package
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
+    - has_gnome
+
+- name: Parse the GRD version
+  ansible.builtin.set_fact:
+    rdp_grd_version: "{{ rdp_grd_package.stdout | default('') | regex_replace('^[0-9]+:', '') | regex_search('^[0-9]+(\\.[0-9]+)*') | default('0', true) }}"
+  when:
+    - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
+    - has_gnome
+
+- name: Set the hardware encode gate
+  ansible.builtin.set_fact:
+    rdp_hwenc_enabled: "{{ rdp_grd_version is version('50.2', '>=') and rdp_gpu_vendor | default('none') in ['intel', 'amd', 'nvidia'] }}"
+  when:
+    - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
+    - has_gnome
 
 # ============================================================================
 # DRIVERS
 # ============================================================================
-# Mesa covers AMD, virtio and nouveau (in mesa-libgallium from Ubuntu 26.04), and NVIDIA's encoder needs its proprietary driver, not installed here.
+# Mesa carries AMD (radeonsi VA-API, RADV) and Intel's Vulkan (ANV), in
+# mesa-libgallium from Ubuntu 26.04.
 
 - name: Set the hardware encode driver packages
   ansible.builtin.set_fact:
@@ -17,7 +52,7 @@
   when:
     - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
     - has_gnome
-    - dri_device.stat.exists | default(false)
+    - rdp_hwenc_enabled | bool
 
 - name: Install hardware encode drivers (Ubuntu)
   ansible.builtin.apt:
@@ -27,7 +62,7 @@
   when:
     - ansible_facts['distribution'] == 'Ubuntu'
     - has_gnome
-    - dri_device.stat.exists | default(false)
+    - rdp_hwenc_enabled | bool
 
 - name: Install hardware encode drivers (Fedora)
   ansible.builtin.dnf:
@@ -36,7 +71,7 @@
   when:
     - ansible_facts['distribution'] == 'Fedora'
     - has_gnome
-    - dri_device.stat.exists | default(false)
+    - rdp_hwenc_enabled | bool
 
 # Ubuntu multiverse or Fedora RPM Fusion carries it, and neither is guaranteed.
 - name: Install the Intel VA-API driver
@@ -48,7 +83,7 @@
   when:
     - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
     - has_gnome
-    - dri_device.stat.exists | default(false)
+    - rdp_hwenc_enabled | bool
     - rdp_gpu_vendor | default('none') == 'intel'
 
 - name: Warn when the Intel VA-API driver is not installable
@@ -59,13 +94,26 @@
   when:
     - rdp_intel_va is failed
 
+- name: Install the NVIDIA driver for NVENC
+  ansible.builtin.include_role:
+    name: nvidia_driver
+    apply:
+      tags: ['vaapi']
+  when:
+    - ansible_facts['distribution'] == 'Ubuntu'
+    - has_gnome
+    - rdp_hwenc_enabled | bool
+    - rdp_gpu_vendor | default('none') == 'nvidia'
+
 # ============================================================================
 # PROBES -- report only, nothing below changes the host
 # ============================================================================
 
-- name: Probe VA-API for H.264 encode
+- name: Probe VA-API on the encode GPU for H.264 encode
   ansible.builtin.command:
-    cmd: vainfo --display drm
+    cmd: >-
+      vainfo --display drm
+      {{ '--device /dev/dri/' ~ rdp_gpu_render_node if rdp_gpu_render_node | default('-') != '-' else '' }}
   register: rdp_vainfo
   changed_when: false
   failed_when: false
@@ -73,7 +121,7 @@
   when:
     - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
     - has_gnome
-    - dri_device.stat.exists | default(false)
+    - rdp_hwenc_enabled | bool
 
 - name: Probe Vulkan for a hardware device
   ansible.builtin.command:
@@ -85,7 +133,7 @@
   when:
     - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
     - has_gnome
-    - dri_device.stat.exists | default(false)
+    - rdp_hwenc_enabled | bool
 
 - name: Probe for the NVIDIA encode libraries
   ansible.builtin.command:
@@ -97,6 +145,7 @@
   when:
     - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
     - has_gnome
+    - rdp_hwenc_enabled | bool
 
 # llvmpipe reports PHYSICAL_DEVICE_TYPE_CPU, which GRD rejects for having no
 # render node, so only the three GPU device types count.
@@ -111,15 +160,29 @@
     - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
     - has_gnome
 
+- name: Set the encode path GRD will use
+  ansible.builtin.set_fact:
+    rdp_encode_path: >-
+      {{ 'software RFX (GRD ' ~ rdp_grd_version ~ ' is below 50.2)' if rdp_grd_version is version('50.2', '<')
+         else 'software RFX (no Intel, AMD or NVIDIA encode GPU)' if not rdp_hwenc_enabled | bool
+         else 'NVENC' if rdp_gpu_vendor | default('none') == 'nvidia' and rdp_nvenc | bool
+         else 'VA-API' if rdp_vaapi_h264_encode | bool and rdp_vulkan_gpu | bool
+         else 'software RFX (the ' ~ rdp_gpu_vendor | default('none') ~ ' encode path probed unusable)' }}
+  when:
+    - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
+    - has_gnome
+
 - name: Display hardware encode status
   ansible.builtin.debug:
     msg: |
-      GRD hardware encode: {{ 'NVENC' if rdp_nvenc | bool
-                              else 'VA-API' if (rdp_vaapi_h264_encode | bool and rdp_vulkan_gpu | bool)
-                              else 'none -- software RFX on the CPU' }}
+      GRD {{ rdp_grd_version }} hardware encode: {{ rdp_encode_path }}
+      - Encode GPU: {{ rdp_gpu_vendor | default('unknown') }} ({{ rdp_gpu_render_node | default('-') }})
       - VA-API H.264 encode: {{ 'yes' if rdp_vaapi_h264_encode | bool else 'no' }}
       - Hardware Vulkan device: {{ 'yes' if rdp_vulkan_gpu | bool else 'no' }}
       - NVIDIA encode libraries: {{ 'yes' if rdp_nvenc | bool else 'no' }}
+      {% if rdp_gpu_vendor | default('none') == 'nvidia' and ansible_facts['distribution'] == 'Fedora' %}
+      - Fedora: install akmod-nvidia from RPM Fusion for NVENC
+      {% endif %}
   when:
     - ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
     - has_gnome

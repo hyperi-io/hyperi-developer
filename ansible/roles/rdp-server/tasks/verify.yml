@@ -114,11 +114,8 @@
       - {{ result.stdout }}
       {% endfor %}
       - Host class: {{ 'VM guest' if ansible_facts['virtualization_role'] == 'guest' else 'physical' }}
-      - GPU vendor: {{ rdp_gpu_vendor | default('unknown') }}
-      - Hardware encode: {{ 'NVENC' if rdp_nvenc | default(false) | bool
-                            else 'VA-API' if (rdp_vaapi_h264_encode | default(false) | bool
-                                              and rdp_vulkan_gpu | default(false) | bool)
-                            else 'none (software RFX)' }}
+      - Encode GPU: {{ rdp_gpu_vendor | default('unknown') }}
+      - Hardware encode: {{ rdp_encode_path | default('not probed') }}
       - RDP net sysctls: {{ 'present (VM)' if verify_rdp_tcp_conf.stat.exists else 'absent (physical)' }}
       - GRD Nice=-10 priority and PAM headroom: present
       - needrestart exclusion: present

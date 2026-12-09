@@ -5,18 +5,19 @@
 - name: Look for an NVIDIA display controller
   ansible.builtin.shell:
     cmd: |
+      set -o pipefail
       for dev in /sys/bus/pci/devices/*; do
         if [ "$(cat "$dev/vendor")" = 0x10de ]; then
           case "$(cat "$dev/class")" in 0x0300*|0x0302*) echo "${dev##*/}" ;; esac
         fi
       done
     executable: /bin/bash
-  register: developer_nvidia_devices
+  register: nvidia_driver_devices
   changed_when: false
   check_mode: false
 
 - name: Install the NVIDIA driver
-  when: developer_nvidia_devices.stdout_lines | length > 0
+  when: nvidia_driver_devices.stdout_lines | length > 0
   block:
     - name: Install ubuntu-drivers
       ansible.builtin.apt:
@@ -26,7 +27,7 @@
     - name: List installed NVIDIA drivers
       ansible.builtin.command:
         cmd: dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' 'nvidia-driver-*'
-      register: developer_nvidia_installed
+      register: nvidia_driver_installed
       changed_when: false
       failed_when: false
       check_mode: false
@@ -36,12 +37,12 @@
     - name: Install the recommended driver
       ansible.builtin.command:
         cmd: ubuntu-drivers install
-      register: developer_nvidia_install
+      register: nvidia_driver_install
       changed_when: >-
-        developer_nvidia_install.stdout is not search('No drivers found|already installed')
-      when: developer_nvidia_installed.stdout_lines | select('match', '^ii ') | list | length == 0
+        nvidia_driver_install.stdout is not search('No drivers found|already installed')
+      when: nvidia_driver_installed.stdout_lines | select('match', '^ii ') | list | length == 0
 
-    - name: Report the reboot the driver needs
+    - name: Report the reboot the driver needs  # noqa: no-handler
       ansible.builtin.debug:
         msg: NVIDIA driver installed. Reboot to load it in place of nouveau.
-      when: developer_nvidia_install is changed
+      when: nvidia_driver_install is changed

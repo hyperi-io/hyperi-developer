@@ -306,6 +306,8 @@
     # destructive/org extras (removals, admin-scripts, chrome, ...) gate on
     # ansible_run_tags, so a persona's propagated tag never drags them in.
     # install.sh maps --languages/--full-stack/--infra onto these tags.
+    # A meta dependency repeats the tags of that role's entry here, because
+    # Ansible counts roles with different tags as two roles and runs both.
     # ========================================================================
     - role: developer-languages
       become: "{{ ansible_facts['distribution'] != 'MacOSX' }}"

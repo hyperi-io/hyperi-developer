@@ -18,3 +18,4 @@ galaxy_info:
 # to remember what it implies.
 dependencies:
   - role: developer
+    tags: ['developer']

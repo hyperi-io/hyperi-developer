@@ -17,8 +17,14 @@ galaxy_info:
 # installs the Docker CLI and points at it.
 dependencies:
   - role: developer
+    tags: ['developer']
   - role: developer-gui
+    tags: ['developer-gui', 'never']
   - role: developer-node
+    tags: ['developer-node', 'never']
   - role: developer-typescript
+    tags: ['developer-typescript', 'never']
   - role: developer-python
+    tags: ['developer-python', 'never']
   - role: infrastructure
+    tags: ['infrastructure', 'never']
