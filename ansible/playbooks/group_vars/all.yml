@@ -15,12 +15,14 @@
 # so a fleet or image build competes with itself and the run that fails is
 # rarely the run that spent the quota.
 #
-# Set GITHUB_TOKEN or GH_TOKEN in the environment of whoever runs the playbook
-# and the ceiling becomes 5000/hour. Any GitHub account's token works; nothing
-# is stored in the repo. Absent one this is an empty dict and every lookup
-# stays anonymous, so a single-laptop install needs no token and is unchanged.
+# A token raises the ceiling to 5000/hour: GITHUB_TOKEN or GH_TOKEN from the
+# environment of whoever runs the playbook, else that user's logged-in gh. Any
+# GitHub account's token works and nothing is stored in the repo. With none,
+# every lookup stays anonymous.
 hyperi_github_token: >-
-  {{ lookup('env', 'GITHUB_TOKEN') | default(lookup('env', 'GH_TOKEN'), true) }}
+  {{ lookup('env', 'GITHUB_TOKEN')
+     | default(lookup('env', 'GH_TOKEN'), true)
+     | default(lookup('pipe', 'gh auth token --hostname github.com 2>/dev/null || true'), true) }}
 
 hyperi_github_headers: >-
   {{ {'Authorization': 'Bearer ' ~ hyperi_github_token}

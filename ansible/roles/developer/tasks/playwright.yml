@@ -31,6 +31,20 @@
       changed_when: >-
         (developer_playwright_cli.stdout ~ developer_playwright_cli.stderr)
         is search('(Installed|Updated|Uninstalled) [0-9]+ packages?')
+      failed_when:
+        - developer_playwright_cli.rc != 0
+        - "'Invalid environment' not in developer_playwright_cli.stderr"
+
+    # A venv that lost its Python fails every --upgrade until it is reinstalled.
+    - name: Reinstall the Playwright CLI over a broken environment
+      ansible.builtin.command:
+        cmd: uv tool install --force playwright
+      environment:
+        PATH: "{{ user_home }}/.local/bin:{{ ansible_facts['env'].PATH }}"
+      become: true
+      become_user: "{{ actual_user }}"
+      changed_when: true
+      when: "'Invalid environment' in developer_playwright_cli.stderr"
 
     # --dry-run simulates the apt-get install and exits non-zero when any
     # library is missing, which is what makes the real run idempotent.
