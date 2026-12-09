@@ -13,6 +13,14 @@
       tags: ['always']
   tags: ['always']
 
+- name: Make login shells read ~/.profile
+  ansible.builtin.include_tasks:
+    file: login_profile.yml
+    apply:
+      tags: ['developer', 'login-profile']
+  tags: ['developer', 'login-profile']
+  when: ansible_facts['system'] == 'Linux'
+
 # Fix AppArmor user namespace restriction (Ubuntu 23.10+)
 # Generic Ubuntu bug fix — breaks Flatpak GUI apps for everyone, not opinionated.
 - name: Fix AppArmor user namespace restriction

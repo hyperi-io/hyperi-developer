@@ -1,0 +1,21 @@
+---
+# A login bash reads ~/.bash_profile instead of ~/.profile when both exist
+# (Fedora ships one), so the PATH blocks written to ~/.profile never ran there.
+
+- name: Check for a ~/.bash_profile
+  ansible.builtin.slurp:
+    src: "{{ user_home }}/.bash_profile"
+  register: developer_bash_profile
+  failed_when: false
+
+- name: Read ~/.profile from ~/.bash_profile
+  ansible.builtin.blockinfile:
+    path: "{{ user_home }}/.bash_profile"
+    marker: "# {mark} HYPERI: read .profile"
+    block: |
+      if [ -f "$HOME/.profile" ]; then
+          . "$HOME/.profile"
+      fi
+  when:
+    - developer_bash_profile.content is defined
+    - developer_bash_profile.content | b64decode is not search('(^|[\s;&])(\.|source)\s+\S*\.profile\b', multiline=True)
