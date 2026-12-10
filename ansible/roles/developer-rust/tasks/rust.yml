@@ -628,6 +628,8 @@
     - {crate: cargo-outdated, bin: cargo-outdated}
     # `cargo valgrind test`: leak and invalid-access checks over FFI and unsafe code.
     - {crate: cargo-valgrind, bin: cargo-valgrind, linux_only: true}
+    # Runs Gungraun benchmarks under Valgrind. Its version must equal the project's gungraun crate.
+    - {crate: gungraun-runner, bin: gungraun-runner, linux_only: true}
   loop_control:
     label: "{{ item.crate }}"
   environment: "{{ cargo_env }}"
