@@ -329,9 +329,13 @@
 
 # Memcheck (via cargo-valgrind below), Cachegrind, Callgrind, DHAT and Massif,
 # with their cg_annotate, callgrind_annotate, ms_print and dh_view.html readers.
-- name: Install valgrind (Linux)
+# kcachegrind opens Cachegrind and Callgrind output, massif-visualizer Massif's.
+- name: Install valgrind and its GUI viewers (Linux)
   ansible.builtin.package:
-    name: valgrind
+    name:
+      - valgrind
+      - kcachegrind
+      - massif-visualizer
     state: present
   when: ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
 
