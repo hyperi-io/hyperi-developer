@@ -1,0 +1,10 @@
+---
+# Ubuntu 26.04 mounts /tmp as a tmpfs of half the RAM. Build and test temp files
+# then compete with the session for memory, and hard links into /tmp fail.
+# systemd-tmpfiles still clears /tmp files older than 10 days on disk.
+
+- name: Keep /tmp on the root disk from the next boot
+  ansible.builtin.systemd_service:
+    name: tmp.mount
+    masked: true
+  become: true

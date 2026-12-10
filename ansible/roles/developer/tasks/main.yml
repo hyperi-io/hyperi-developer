@@ -39,6 +39,16 @@
   tags: ['developer', 'perf']
   when: ansible_facts['system'] == 'Linux'
 
+- name: Keep /tmp on disk instead of RAM
+  ansible.builtin.include_tasks:
+    file: tmp_on_disk.yml
+    apply:
+      tags: ['developer', 'tmp']
+  tags: ['developer', 'tmp']
+  when:
+    - ansible_facts['distribution'] == 'Ubuntu'
+    - ansible_facts['distribution_version'] is version('26.04', '>=')
+
 - name: Configure OS repositories (mirrors, fastestmirror)
   ansible.builtin.include_tasks:
     file: repository.yml
