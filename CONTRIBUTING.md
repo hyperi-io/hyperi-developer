@@ -62,6 +62,87 @@ Your contribution is licensed under this repository's LICENSE, the same terms ev
 - [Reporting Issues](#reporting-issues)
 - [Code of Conduct](#code-of-conduct)
 
+## How to Contribute
+
+### 1. Fork the Repository
+
+```bash
+# Fork via GitHub UI, then clone your fork
+git clone https://github.com/YOUR-USERNAME/hyperi-developer
+cd hyperi-developer
+git remote add upstream https://github.com/hyperi-io/hyperi-developer
+```
+
+### 2. Create a Feature Branch
+
+```bash
+git checkout -b feature/your-feature-name
+# Or for bug fixes
+git checkout -b fix/issue-description
+```
+
+### 3. Make Your Changes
+
+- Follow the KISS principle (Keep It Simple, Stupid)
+- Match the existing code style and conventions in the file you are editing
+- Ansible tasks must be idempotent - run twice and the second run is all green
+- Run the playbook as a regular user with per-command sudo
+- Update documentation as needed
+
+### 4. Test Your Changes
+
+This project is Ansible-first. From `ansible/`:
+
+```bash
+# Lint + syntax (required)
+ansible-lint
+ansible-playbook --syntax-check playbooks/main.yml -i inventories/localhost/inventory.yml
+
+# Shell scripts (required if you touched any)
+shellcheck ../install.sh
+
+# Portability (required if you touched any) - macbash flags GNU/Linux-only
+# constructs that break on macOS. Install it with
+# `cargo install --git https://github.com/hyperi-io/macbash --locked`.
+macbash ../install.sh
+
+# Syntax under BOTH bashes: a stock mac is still bash 3.2, so a bash 4+ construct
+# that passes locally on brew's bash 5 will fail on someone else's machine.
+/bin/bash -n ../install.sh                 # macOS system bash 3.2
+/opt/homebrew/bin/bash -n ../install.sh    # current bash 5.x
+
+# Container matrix - clean install on Ubuntu + Fedora, current and n-1 (no hosts needed)
+molecule test -s matrix
+```
+
+### 5. Commit Your Changes
+
+Use conventional commit format:
+- `feat:` - New features
+- `fix:` - Bug fixes
+- `docs:` - Documentation changes
+- `chore:` - Maintenance tasks
+- `refactor:` - Code refactoring
+- `test:` - Test additions or fixes
+
+```bash
+git add .
+git commit -m "feat: add support for Ubuntu 22.04"
+```
+
+**Important:**
+- Write clear, concise commit messages
+- No tool attribution in commit messages
+- Reference issue numbers: `fix: resolve #123`
+
+### 6. Push and Create Pull Request
+
+```bash
+git push origin feature/your-feature-name
+```
+
+Then create a PR via GitHub UI targeting the `main` branch.
+
 ## Code Standards
 
 ### Shell Script Guidelines
