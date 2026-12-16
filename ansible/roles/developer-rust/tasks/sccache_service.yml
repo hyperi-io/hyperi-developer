@@ -63,6 +63,13 @@
     - developer_rust_sccache_enable is failed
       or developer_rust_sccache_enable.rc | default(0) != 0
 
+# No user manager (an image build, a first converge over plain ssh) means
+# nothing to start it in yet. The enabled unit starts at the first login.
+- name: Check for the user's systemd manager
+  ansible.builtin.stat:
+    path: "/run/user/{{ actual_user_uid | default(ansible_facts['user_uid']) }}/bus"
+  register: developer_rust_user_bus
+
 # Starting it while an unmanaged server holds the port would fail with
 # "Address in use", and stopping that server first would kill any compile
 # running through it. The unit takes over at the next login instead.
@@ -78,6 +85,7 @@
   when:
     - not ansible_check_mode
     - developer_rust_sccache_running.rc != 0
+    - developer_rust_user_bus.stat.exists
   register: developer_rust_sccache_start
   failed_when: false
 
@@ -92,6 +100,7 @@
   when:
     - not ansible_check_mode
     - developer_rust_sccache_running.rc != 0
+    - developer_rust_user_bus.stat.exists
     - developer_rust_sccache_start is failed
       or developer_rust_sccache_start.rc | default(0) != 0
 

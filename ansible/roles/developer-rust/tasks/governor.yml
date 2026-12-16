@@ -185,6 +185,8 @@
       when:
         - ansible_facts['system'] == 'Linux'
         - developer_rust_swap.stdout | default('') | trim | length == 0
+        # zram_swap runs later in this play and warns if it does not come up.
+        - not ('zram' in ansible_run_tags and zram_swap_enabled | default(true) | bool)
 
   rescue:
     - name: Record that the rust governor did not deploy
