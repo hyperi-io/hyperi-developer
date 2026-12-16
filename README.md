@@ -68,6 +68,8 @@ flowchart TD
 ./install.sh --tags slack
 ```
 
+Setting up a build or test host with no desktop? See [docs/headless-build-host.md](docs/headless-build-host.md).
+
 ### Common Tags
 
 `--list-apps` prints every per-app tag. Some of the common ones:

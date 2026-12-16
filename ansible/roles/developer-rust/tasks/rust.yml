@@ -165,6 +165,32 @@
         | select('search', '^stable-.*update available')
         | list | length > 0
 
+    # A rustup installed with --default-toolchain none (CI and cloud images) has
+    # no default, and every later rustup and cargo call fails without one.
+    - name: Check for a default Rust toolchain
+      ansible.builtin.command:
+        cmd: "{{ developer_rust_cargo_home }}/bin/rustup default"
+      become: true
+      become_user: "{{ actual_user }}"
+      environment:
+        CARGO_HOME: "{{ developer_rust_cargo_home }}"
+        RUSTUP_HOME: "{{ developer_rust_rustup_home }}"
+      register: developer_rustup_default
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Make stable the default Rust toolchain
+      ansible.builtin.command:
+        cmd: "{{ developer_rust_cargo_home }}/bin/rustup default stable"
+      become: true
+      become_user: "{{ actual_user }}"
+      environment:
+        CARGO_HOME: "{{ developer_rust_cargo_home }}"
+        RUSTUP_HOME: "{{ developer_rust_rustup_home }}"
+      changed_when: true
+      when: developer_rustup_default.rc != 0
+
     - name: Install Rust components via rustup
       ansible.builtin.command:
         cmd: "{{ developer_rust_cargo_home }}/bin/rustup component add rustfmt clippy"
