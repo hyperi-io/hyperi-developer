@@ -11,13 +11,16 @@
 # Nothing here may fail the run. Without the unit, clients start a server on
 # demand exactly as they do today.
 
-- name: Create the user systemd directory
+- name: Create the user systemd directories
   ansible.builtin.file:
-    path: "{{ user_home }}/.config/systemd/user"
+    path: "{{ user_home }}/.config/systemd/{{ item }}"
     state: directory
     mode: '0755'
   become: true
   become_user: "{{ actual_user }}"
+  loop:
+    - user
+    - user/default.target.wants
 
 - name: Install the sccache server unit
   ansible.builtin.template:
@@ -35,6 +38,13 @@
   changed_when: false
   failed_when: false
 
+# No user manager (an image build, a first converge over plain ssh) means
+# nothing to start it in yet. The enabled unit starts at the first login.
+- name: Check for the user's systemd manager
+  ansible.builtin.stat:
+    path: "/run/user/{{ actual_user_uid | default(ansible_facts['user_uid']) }}/bus"
+  register: developer_rust_user_bus
+
 - name: Enable the sccache server unit
   ansible.builtin.systemd:
     name: hyperi-sccache.service
@@ -45,9 +55,21 @@
   become_user: "{{ actual_user }}"
   environment:
     XDG_RUNTIME_DIR: "/run/user/{{ actual_user_uid | default(ansible_facts['user_uid']) }}"
-  when: not ansible_check_mode
+  when:
+    - not ansible_check_mode
+    - developer_rust_user_bus.stat.exists
   register: developer_rust_sccache_enable
   failed_when: false
+
+# `systemctl --user enable` needs the user manager. Without one, write the link it would.
+- name: Enable the sccache server unit without a user manager
+  ansible.builtin.file:
+    src: "{{ user_home }}/.config/systemd/user/hyperi-sccache.service"
+    path: "{{ user_home }}/.config/systemd/user/default.target.wants/hyperi-sccache.service"
+    state: link
+  become: true
+  become_user: "{{ actual_user }}"
+  when: not developer_rust_user_bus.stat.exists
 
 - name: Warn if the sccache unit did not enable
   # noqa: var-naming[no-role-prefix] -- deploy_warnings is the shared
@@ -62,13 +84,6 @@
     - not ansible_check_mode
     - developer_rust_sccache_enable is failed
       or developer_rust_sccache_enable.rc | default(0) != 0
-
-# No user manager (an image build, a first converge over plain ssh) means
-# nothing to start it in yet. The enabled unit starts at the first login.
-- name: Check for the user's systemd manager
-  ansible.builtin.stat:
-    path: "/run/user/{{ actual_user_uid | default(ansible_facts['user_uid']) }}/bus"
-  register: developer_rust_user_bus
 
 # Starting it while an unmanaged server holds the port would fail with
 # "Address in use", and stopping that server first would kill any compile
