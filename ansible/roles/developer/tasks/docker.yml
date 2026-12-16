@@ -226,6 +226,21 @@
     state: started
   when: ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
 
+# dockerd sets ip_forward only when it starts. Any later `sysctl --system` (a
+# procps or systemd upgrade runs one) reapplies a hardening file's 0 and cuts
+# every container off the network, so the 1 lives in a file that sorts last.
+- name: Keep IP forwarding on for Docker containers
+  ansible.builtin.copy:
+    content: |
+      # Managed by hyperi-developer: Docker containers route through the host.
+      net.ipv4.ip_forward = 1
+    dest: /etc/sysctl.d/99-zz-developer-docker.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Apply Docker IP forwarding
+  when: ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
+
 # ============================================================================
 # Linux -- docker and containerd roots on the cache volume
 # ============================================================================

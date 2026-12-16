@@ -64,7 +64,7 @@
       ansible.builtin.file:
         path: /usr/share/applications/com.brave.Browser.desktop
         state: absent
-      notify: update desktop database
+      notify: Update desktop database
 
   rescue:
     - name: Record that Brave did not install (Ubuntu)
