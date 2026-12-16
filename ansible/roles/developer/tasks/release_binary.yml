@@ -7,6 +7,12 @@
 # publishes for the asset.
 
 - name: Install {{ developer_release_binary.name }}
+  vars:
+    developer_release_arch: >-
+      {{ {'deb': hyperi_arch_deb,
+          'uname': 'aarch64' if hyperi_arch_deb == 'arm64' else 'x86_64',
+          'mixed': 'arm64' if hyperi_arch_deb == 'arm64' else 'x86_64'}
+         [developer_release_binary.arch | default('deb')] }}
   block:
     - name: Resolve the {{ developer_release_binary.name }} release
       ansible.builtin.include_role:
@@ -16,14 +22,13 @@
           tags: ['always']
       vars:
         github_release_repo: "{{ developer_release_binary.repo }}"
+        # Any version, this arch: a release that skipped this build is passed over.
+        github_release_asset_match: >-
+          ^{{ developer_release_binary.asset
+              | replace('{ARCH}', developer_release_arch | trim) | replace('{VER}', 'VERSIONMARK')
+              | regex_escape | replace('VERSIONMARK', '[^/]+') }}$
 
     - name: Resolve the {{ developer_release_binary.name }} asset
-      vars:
-        developer_release_arch: >-
-          {{ {'deb': hyperi_arch_deb,
-              'uname': 'aarch64' if hyperi_arch_deb == 'arm64' else 'x86_64',
-              'mixed': 'arm64' if hyperi_arch_deb == 'arm64' else 'x86_64'}
-             [developer_release_binary.arch | default('deb')] }}
       ansible.builtin.set_fact:
         developer_release_asset: >-
           {{ github_release_doc.assets

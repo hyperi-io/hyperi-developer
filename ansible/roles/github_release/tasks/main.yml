@@ -12,6 +12,8 @@
 #   github_release_tag_match  regex every candidate tag matches (default: a bare
 #                             dotted version with an optional leading v)
 #   github_release_page_size  releases read from the API (default 30)
+#   github_release_asset_match regex an asset name must match, so a release
+#                             missing the caller's build is passed over
 # Output:
 #   github_release_doc        the chosen release document (tag_name, assets, ...)
 #
@@ -39,6 +41,14 @@
          | selectattr('published_at', 'le', github_release_cutoff)
          | selectattr('tag_name', 'match', github_release_tag_match | default('^v?[0-9]+(\.[0-9]+)+$'))
          | list }}
+    # Pairs each release with its count of matching assets, and keeps those with one or more.
+    github_release_candidates: >-
+      {{ github_release_ready
+         if github_release_asset_match | default('') == ''
+         else github_release_ready
+           | zip(github_release_ready | map(attribute='assets') | map('map', attribute='name')
+                 | map('select', 'match', github_release_asset_match) | map('list') | map('length'))
+           | selectattr('1', 'gt', 0) | map(attribute='0') | list }}
   block:
     # A value such as 7d would read as 0 through | int and switch the wait off.
     - name: Check the release age is a whole number of days
@@ -71,12 +81,12 @@
     - name: Pick the newest release past the cooldown for {{ github_release_repo }}
       ansible.builtin.set_fact:
         github_release_doc: >-
-          {{ github_release_ready
+          {{ github_release_candidates
              | selectattr('tag_name', 'match', '^[^0-9]*' ~ (github_release_newest | regex_escape) ~ '$')
              | first | default({}) }}
       vars:
         github_release_newest: >-
-          {{ github_release_ready | map(attribute='tag_name') | map('regex_replace', '^[^0-9]*', '')
+          {{ github_release_candidates | map(attribute='tag_name') | map('regex_replace', '^[^0-9]*', '')
              | community.general.version_sort | last | default('') }}
 
     - name: Check a release is past the cooldown for {{ github_release_repo }}
@@ -85,6 +95,8 @@
         fail_msg: >-
           no {{ github_release_repo }} release among the newest
           {{ github_release_page_size | default(30) }} is at least
-          {{ github_release_min_age }} days old, so nothing was installed or
+          {{ github_release_min_age }} days old{{ ' and carries an asset matching '
+          ~ github_release_asset_match if github_release_asset_match | default('') else '' }},
+          so nothing was installed or
           updated and any installed copy stays as it was
         quiet: true
