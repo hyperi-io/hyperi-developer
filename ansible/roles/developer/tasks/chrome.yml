@@ -67,7 +67,7 @@
       ansible.builtin.file:
         path: /usr/share/applications/com.google.Chrome.desktop
         state: absent
-      notify: update desktop database
+      notify: Update desktop database
 
   rescue:
     - name: Record that Chrome did not install (Ubuntu)

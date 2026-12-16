@@ -18,7 +18,12 @@
     name: docker
     state: restarted
 
-- name: update desktop database
+- name: Update desktop database
   ansible.builtin.command:
     cmd: update-desktop-database /usr/share/applications
+  changed_when: true
+
+- name: Apply Docker IP forwarding
+  ansible.builtin.command:
+    cmd: sysctl -p /etc/sysctl.d/99-zz-developer-docker.conf
   changed_when: true
