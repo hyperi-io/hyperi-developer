@@ -77,7 +77,6 @@
       - age                   # file encryption
       - skopeo                # inspect and copy images without a daemon
       - pv                    # progress on a pipe
-      - hurl                  # HTTP tests as plain files. Upstream's binary links libxml2.so.2, gone in 26.04
       - wl-clipboard          # wl-copy/wl-paste: Claude Code pastes images through them on Wayland
       - libsecret-tools       # secret-tool: read and clear GNOME keyring entries
     state: present
@@ -85,6 +84,28 @@
     # stale cache fails the whole list on the first name it cannot resolve.
     update_cache: true
   when: ansible_facts['distribution'] == 'Ubuntu'
+
+# hurl is in apt from Ubuntu 26.04, which also drops the libxml2.so.2 upstream's
+# binary links. Older releases take the release binary instead.
+- name: Install hurl (Ubuntu 26.04 and later)
+  ansible.builtin.apt:
+    name: hurl
+    state: present
+  when:
+    - ansible_facts['distribution'] == 'Ubuntu'
+    - ansible_facts['distribution_version'] is version('26.04', '>=')
+
+- name: Install hurl (Ubuntu before 26.04)
+  ansible.builtin.include_tasks:
+    file: release_binary.yml
+    apply:
+      tags: ['always']
+  vars:
+    developer_release_binary:
+      {name: hurl, repo: Orange-OpenSource/hurl, arch: uname, asset: "hurl-{VER}-{ARCH}-unknown-linux-gnu.tar.gz"}
+  when:
+    - ansible_facts['distribution'] == 'Ubuntu'
+    - ansible_facts['distribution_version'] is version('26.04', '<')
 
 # macOS utility list intentionally omits `ansible` and `python@3`:
 # - ansible: install.sh runs the playbook from a throwaway venv, so nothing

@@ -73,6 +73,13 @@
             mode: '0755'
           loop: [absent, directory]
 
+        # unarchive needs unzip for a .zip, and minimal Ubuntu images ship without it.
+        - name: Ensure unzip is present for {{ developer_release_asset.name }}
+          ansible.builtin.package:
+            name: unzip
+            state: present
+          when: developer_release_asset.name is search('\.zip$')
+
         - name: Unpack {{ developer_release_asset.name }}
           ansible.builtin.unarchive:
             src: /var/cache/hyperi-developer/{{ developer_release_asset.name }}
