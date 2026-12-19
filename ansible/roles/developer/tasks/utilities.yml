@@ -43,6 +43,7 @@
       - wl-clipboard          # wl-copy/wl-paste: Claude Code pastes images through them on Wayland
       - libsecret             # secret-tool: read and clear GNOME keyring entries
       - ttyd                  # terminal over HTTP: vhs records through it
+      - jetbrains-mono-fonts  # vhs's first font, so captures match across hosts
     state: present
   when: ansible_facts['distribution'] == 'Fedora'
 
@@ -102,6 +103,7 @@
       - libsecret-tools       # secret-tool: read and clear GNOME keyring entries
       - ffmpeg                # video and image encoding (x264, webp, jxl)
       - ttyd                  # terminal over HTTP: vhs records through it
+      - fonts-jetbrains-mono  # vhs's first font, so captures match across hosts
     state: present
     # Every other apt task here updates the cache first. Without it an empty or
     # stale cache fails the whole list on the first name it cannot resolve.
@@ -350,6 +352,14 @@
 - name: Install tflint (macOS)
   community.general.homebrew_cask:
     name: terraform-linters/tap/tflint
+    state: present
+  environment: "{{ homebrew_env }}"
+  become: false
+  when: ansible_facts['distribution'] == 'MacOSX'
+
+- name: Install JetBrains Mono (macOS)
+  community.general.homebrew_cask:
+    name: font-jetbrains-mono
     state: present
   environment: "{{ homebrew_env }}"
   become: false
