@@ -169,6 +169,7 @@ reach for instead, are not in that manifest and have no published digest at all.
 | xq (XML/HTML query), dasel (JSON/YAML/TOML/XML/CSV query), oras (OCI artifacts) | all | Linux github-binary checked against the asset digest (Tier 3: re-fetch) / brew |
 | pgcli, bats | all | distro repo / brew (`bats-core`) |
 | skopeo (image inspect and copy), pv (pipe progress) | all | distro repo / brew |
+| ffmpeg, ttyd (terminal over HTTP, for vhs) | all | distro repo / brew. Fedora takes `ffmpeg-free`, which has no libx264 encoder |
 | hurl (HTTP tests as plain files) | Ubuntu, macOS | apt / brew. Upstream's Linux binary links libxml2.so.2, which Ubuntu 26.04 dropped, and Fedora packages none |
 | tflint, sops, zizmor, pinact, ast-grep, just, hyperfine, grpcurl, buf, stern, direnv, watchexec | all | Linux github-binary checked against the asset digest (Tier 3: re-fetch) / brew (tflint: cask from `terraform-linters/tap`) |
 | docker (Engine on Linux, CLI-only on macOS) | all | vendor-repo / brew |
