@@ -50,6 +50,7 @@
 # Fedora's ffmpeg-free has no libx264, so mp4 output needs RPM Fusion's ffmpeg,
 # which conflicts with it. A host carrying that one keeps it.
 - name: Install ffmpeg (Fedora)
+  when: ansible_facts['distribution'] == 'Fedora'
   block:
     - name: Install ffmpeg-free via dnf (Fedora)
       ansible.builtin.dnf:
@@ -57,15 +58,13 @@
         state: present
 
   rescue:
+    # deploy_warnings is the shared accumulator playbooks/main.yml reports from.
+    # See docs/resilient-deploy.md.
     - name: Record that ffmpeg did not install (Fedora)
-      # noqa: var-naming[no-role-prefix] -- deploy_warnings is the shared
-      # accumulator playbooks/main.yml reports from. See docs/resilient-deploy.md.
-      ansible.builtin.set_fact:
+      ansible.builtin.set_fact:  # noqa: var-naming[no-role-prefix]
         deploy_warnings: >-
           {{ deploy_warnings | default([])
              + ['ffmpeg: ' ~ (ansible_failed_result.msg | default('dnf install failed'))] }}
-
-  when: ansible_facts['distribution'] == 'Fedora'
 
 - name: Install CLI utilities (Ubuntu)
   ansible.builtin.apt:
