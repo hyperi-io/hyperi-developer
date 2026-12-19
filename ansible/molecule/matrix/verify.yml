@@ -30,6 +30,8 @@
         - {name: bats, cmd: bats --version}
         - {name: skopeo, cmd: skopeo --version}
         - {name: pv, cmd: pv --version}
+        - {name: ffmpeg, cmd: ffmpeg -hide_banner -version}
+        - {name: ttyd, cmd: ttyd --version}
         - {name: packer, cmd: packer version}
       loop_control:
         label: "{{ item.name }}"

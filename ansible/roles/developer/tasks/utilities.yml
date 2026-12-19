@@ -42,8 +42,29 @@
       - pv                    # progress on a pipe
       - wl-clipboard          # wl-copy/wl-paste: Claude Code pastes images through them on Wayland
       - libsecret             # secret-tool: read and clear GNOME keyring entries
+      - ttyd                  # terminal over HTTP: vhs records through it
+      - jetbrains-mono-fonts  # vhs's first font, so captures match across hosts
     state: present
   when: ansible_facts['distribution'] == 'Fedora'
+
+# Fedora's ffmpeg-free has no libx264, so mp4 output needs RPM Fusion's ffmpeg,
+# which conflicts with it. A host carrying that one keeps it.
+- name: Install ffmpeg (Fedora)
+  when: ansible_facts['distribution'] == 'Fedora'
+  block:
+    - name: Install ffmpeg-free via dnf (Fedora)
+      ansible.builtin.dnf:
+        name: ffmpeg-free
+        state: present
+
+  rescue:
+    # deploy_warnings is the shared accumulator playbooks/main.yml reports from.
+    # See docs/resilient-deploy.md.
+    - name: Record that ffmpeg did not install (Fedora)
+      ansible.builtin.set_fact:  # noqa: var-naming[no-role-prefix]
+        deploy_warnings: >-
+          {{ deploy_warnings | default([])
+             + ['ffmpeg: ' ~ (ansible_failed_result.msg | default('dnf install failed'))] }}
 
 - name: Install CLI utilities (Ubuntu)
   ansible.builtin.apt:
@@ -79,6 +100,9 @@
       - pv                    # progress on a pipe
       - wl-clipboard          # wl-copy/wl-paste: Claude Code pastes images through them on Wayland
       - libsecret-tools       # secret-tool: read and clear GNOME keyring entries
+      - ffmpeg                # video and image encoding (x264, webp, jxl)
+      - ttyd                  # terminal over HTTP: vhs records through it
+      - fonts-jetbrains-mono  # vhs's first font, so captures match across hosts
     state: present
     # Every other apt task here updates the cache first. Without it an empty or
     # stale cache fails the whole list on the first name it cannot resolve.
@@ -160,6 +184,8 @@
       - stern                 # multi-pod log tail
       - direnv                # per-directory environment
       - watchexec             # run a command on file change
+      - ffmpeg                # video and image encoding (x264, webp, jxl)
+      - ttyd                  # terminal over HTTP: vhs records through it
     state: present
   environment: "{{ homebrew_env }}"
   become: false
@@ -325,6 +351,14 @@
 - name: Install tflint (macOS)
   community.general.homebrew_cask:
     name: terraform-linters/tap/tflint
+    state: present
+  environment: "{{ homebrew_env }}"
+  become: false
+  when: ansible_facts['distribution'] == 'MacOSX'
+
+- name: Install JetBrains Mono (macOS)
+  community.general.homebrew_cask:
+    name: font-jetbrains-mono
     state: present
   environment: "{{ homebrew_env }}"
   become: false
