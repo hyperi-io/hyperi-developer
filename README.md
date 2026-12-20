@@ -7,7 +7,7 @@
 [![Last Commit](https://img.shields.io/github/last-commit/hyperi-io/hyperi-developer)](https://github.com/hyperi-io/hyperi-developer/commits/main)
 [![Stars](https://img.shields.io/github/stars/hyperi-io/hyperi-developer?style=social)](https://github.com/hyperi-io/hyperi-developer/stargazers)
 
-Standardised modern auto-updating developer environment with opt-in HyperI-specific sections.
+Automated install of a Linux and macOS development environment, with Python tools in the base and opt-in Rust and RDP roles. Opt-in sections add HyperI's internal stack.
 
 Anyone - HyperI staff, contractors, or external developers - can use it as a clean generic dev base, then opt into language-specific tooling (Rust, Python, Go, C, Node, TypeScript), infrastructure-as-code tools, GUI editors, or HyperI's org-specific stack. The default install is lightweight and does not impose HyperI policies on your environment.
 
