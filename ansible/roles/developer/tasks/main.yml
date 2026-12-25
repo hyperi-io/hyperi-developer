@@ -13,12 +13,13 @@
       tags: ['always']
   tags: ['always']
 
+# always: the language roles write ~/.profile under tags of their own.
 - name: Make login shells read ~/.profile
   ansible.builtin.include_tasks:
     file: login_profile.yml
     apply:
-      tags: ['developer', 'login-profile']
-  tags: ['developer', 'login-profile']
+      tags: ['always', 'login-profile']
+  tags: ['always', 'login-profile']
   when: ansible_facts['system'] == 'Linux'
 
 # Fix AppArmor user namespace restriction (Ubuntu 23.10+)

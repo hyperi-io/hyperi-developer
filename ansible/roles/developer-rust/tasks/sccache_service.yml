@@ -62,11 +62,13 @@
   failed_when: false
 
 # `systemctl --user enable` needs the user manager. Without one, write the link it would.
+# force: a --check run hasn't written the unit the link points at.
 - name: Enable the sccache server unit without a user manager
   ansible.builtin.file:
     src: "{{ user_home }}/.config/systemd/user/hyperi-sccache.service"
     path: "{{ user_home }}/.config/systemd/user/default.target.wants/hyperi-sccache.service"
     state: link
+    force: true
   become: true
   become_user: "{{ actual_user }}"
   when: not developer_rust_user_bus.stat.exists

@@ -1,6 +1,6 @@
-# Hyperi Developer Tools
+# HyperI Developer Tools
 
-Utility scripts for managing the Hyperi Developer Environment project.
+Utility scripts for managing the HyperI Developer Environment project.
 
 ## Release Management
 

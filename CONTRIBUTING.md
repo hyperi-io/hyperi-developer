@@ -429,4 +429,4 @@ Report issues to project maintainers via GitHub Issues.
 - Run `./install.sh --list-apps` for the role and tag list
 - Review existing PRs for examples
 
-Thank you for contributing to Hyperi Developer Environment!
+Thank you for contributing to HyperI Developer Environment!

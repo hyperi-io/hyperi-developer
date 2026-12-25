@@ -36,3 +36,8 @@ developer_rust_agents_high_mb: >-
   {{ developer_rust_agents_max_mb | int * agents_memory_high_pct | int // 100 }}
 developer_rust_agents_tasks_max: >-
   {{ agents_tasks_per_cpu | int * ansible_facts['processor_vcpus'] | int }}
+
+# Where the shim's PATH block goes. A Fedora login shell reaches .profile through
+# the block the developer role adds to .bash_profile.
+developer_rust_shim_profiles: >-
+  {{ ['.zprofile', '.zshrc'] if ansible_facts['distribution'] == 'MacOSX' else ['.profile'] }}
