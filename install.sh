@@ -550,6 +550,18 @@ case "$OS_FAMILY" in
         ;;
 esac
 
+# Ansible uses setfacl to act as another account, and a minimal Linux image has none.
+if [[ "$OS_FAMILY" != macos ]] && ! command -v setfacl &>/dev/null; then
+    if [[ "$OS_FAMILY" == fedora ]]; then
+        sudo dnf install -y acl
+    else
+        sudo apt-get update -qq && sudo apt-get install -y acl
+    fi || {
+        print_error "Failed to install acl"
+        exit 1
+    }
+fi
+
 # Install latest Ansible + ansible-lint via pip, on the first Python it runs on.
 # A Python newer than ansible-core supports installs it and then fails on import.
 print_info "Installing latest Ansible + ansible-lint via pip..."
