@@ -23,6 +23,15 @@ developer_rust_slice_high_mb: >-
             rust_governor_memory_high_floor_mb | int] | max,
       developer_rust_slice_max_mb | int] | min }}
 
+# What rustbuild.slice.j2 writes. An image takes shares whatever its role, because
+# a client's fixed MiB can't be subtracted from the agents share below.
+developer_rust_slice_max: >-
+  {{ developer_rust_slice_max_pct ~ '%' if developer_rust_image_build | bool
+     else developer_rust_slice_max_mb ~ 'M' }}
+developer_rust_slice_high: >-
+  {{ ([developer_rust_slice_high_pct | int, developer_rust_slice_max_pct | int] | min) ~ '%'
+     if developer_rust_image_build | bool else developer_rust_slice_high_mb ~ 'M' }}
+
 # What the desktop keeps, and what is left for agent sessions once builds have
 # their share. A host without the governor gives builds no share to reserve.
 developer_rust_agents_reserve_mb: >-
@@ -34,8 +43,20 @@ developer_rust_agents_max_mb: >-
       agents_memory_max_floor_mb | int] | max }}
 developer_rust_agents_high_mb: >-
   {{ developer_rust_agents_max_mb | int * agents_memory_high_pct | int // 100 }}
+developer_rust_agents_max_pct: >-
+  {{ 100 - agents_reserve_pct | int
+     - (developer_rust_slice_max_pct | int if rust_governor_enabled | bool else 0) }}
+
+# What agents.slice.j2 writes.
+developer_rust_agents_max: >-
+  {{ developer_rust_agents_max_pct ~ '%' if developer_rust_image_build | bool
+     else developer_rust_agents_max_mb ~ 'M' }}
+developer_rust_agents_high: >-
+  {{ (developer_rust_agents_max_pct | int * agents_memory_high_pct | int // 100) ~ '%'
+     if developer_rust_image_build | bool else developer_rust_agents_high_mb ~ 'M' }}
 developer_rust_agents_tasks_max: >-
-  {{ agents_tasks_per_cpu | int * ansible_facts['processor_vcpus'] | int }}
+  {{ agents_tasks_max_pct ~ '%' if developer_rust_image_build | bool
+     else agents_tasks_per_cpu | int * ansible_facts['processor_vcpus'] | int }}
 
 # Where the shim's PATH block goes. A Fedora login shell reaches .profile through
 # the block the developer role adds to .bash_profile.

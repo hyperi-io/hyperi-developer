@@ -27,3 +27,16 @@
                if developer_rust_remote_host.rc | default(1) == 0
                   and (developer_rust_remote_host.stdout | default('') | trim) not in ['', 'None', 'null']
                else 'local') }}
+
+- name: Check an image's shares leave agent sessions some RAM
+  ansible.builtin.assert:
+    that:
+      - developer_rust_agents_max_pct | int >= 5
+    fail_msg: >-
+      The reserve ({{ agents_reserve_pct }}%) and the build slice
+      ({{ developer_rust_slice_max_pct }}%) leave agents.slice
+      {{ developer_rust_agents_max_pct }}% of RAM, and it needs 5%. Lower one.
+    quiet: true
+  when:
+    - developer_rust_image_build | bool
+    - agents_slice_enabled | bool

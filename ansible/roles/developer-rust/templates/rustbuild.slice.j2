@@ -8,9 +8,9 @@ Description=Governed Rust builds (hyperi-developer)
 # not the 30 below, that faces app.slice. Dash-free, this slice is a direct
 # child of the user manager and a true sibling of the desktop's slices.
 [Slice]
-# Memory limits are sized from this host's RAM at converge, so one role fits
-# every machine. Both capture prongs land here: cargo trees via the
-# hyperi-rust-govern scope, sccache-hosted compiles via Slice= on
+# Memory limits are sized from this host's RAM at converge, or written as shares
+# of it when the converge bakes an image, so one role fits every machine.
+# Both capture prongs land here: cargo trees via the hyperi-rust-govern scope, sccache-hosted compiles via Slice= on
 # hyperi-sccache.service. This is the ONLY memory bound on a build: nothing
 # queues builds or caps their job count, so a build over budget is throttled
 # here and, at MemoryMax, killed here -- the build, never the host.
@@ -19,8 +19,8 @@ Description=Governed Rust builds (hyperi-developer)
 # anything where swap exists. On a swapless host MemoryHigh has nothing but
 # page cache to reclaim, so it stalls a build instead of slowing it -- the
 # zram_swap role is what makes this budget behave.
-MemoryHigh={{ developer_rust_slice_high_mb }}M
-MemoryMax={{ developer_rust_slice_max_mb }}M
+MemoryHigh={{ developer_rust_slice_high }}
+MemoryMax={{ developer_rust_slice_max }}
 MemorySwapMax={{ rust_governor_swap_max_pct }}%
 # Yields to the desktop under contention; no effect while the machine is idle.
 # This, not nice, is what makes a build defer on Linux: cgroup v2 splits CPU

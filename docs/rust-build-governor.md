@@ -18,9 +18,16 @@ host's RAM at converge, with floors of 3 GiB and 4 GiB so a small host can still
 build, so one role fits a laptop and a build box and the build dies before the
 host does. A 30 GB host gets about 8 GB and 10 GB, a 92 GB host about 25 GB and
 30 GB. A host dedicated to builds raises `rust_governor_memory_high_pct` and
-`rust_governor_memory_max_pct` in its own host or group vars. sccache-hosted
+`rust_governor_memory_max_pct` in its own host or group vars, or sets
+`rust_build_role: target` for 50% and 60%. sccache-hosted
 compiles sit inside the same budget because `hyperi-sccache.service` carries
 `Slice=rustbuild.slice`.
+
+**An image needs `developer_rust_image_build: true`.** The host that bakes an
+image isn't the host that runs it, so sizes worked out at converge are wrong on
+every machine that boots it. With the setting on, both slices are written as
+percentages and systemd resolves them against the booting host's RAM. The MiB
+floors don't apply there, and `agents.slice` gets `TasksMax=10%`.
 
 **CPU is not bounded at all -- it is deferred.** Nothing withholds cores and
 nothing sets a job count: cargo's own default is already every core. A build
