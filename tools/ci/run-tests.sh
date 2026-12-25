@@ -22,6 +22,15 @@ ran=0
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# uv brings the Python packages the checks below need. Without uv, the system
+# python3 is used and a check whose package is missing is skipped.
+if have uv; then
+    PY=(uv run --quiet --no-project --with pytest --with pyyaml --with ansible-core python3)
+else
+    PY=(python3)
+fi
+have_py() { have uv || python3 -c "import $1" >/dev/null 2>&1; }
+
 if have ansible-playbook; then
     ran=$((ran + 1))
     echo "==> ansible-playbook --syntax-check"
@@ -67,12 +76,10 @@ else
 fi
 
 # hyperi-doctor is a thin wrapper over Python, so its real tests are pytest.
-# Skipped without pytest or PyYAML so a bare Node runner stays green, the same
-# bargain the Ansible checks above make.
-if have python3 && python3 -c "import pytest, yaml" >/dev/null 2>&1; then
+if have_py "pytest, yaml"; then
     ran=$((ran + 1))
     echo "==> pytest (tools)"
-    if python3 -m pytest tools/tests -q; then
+    if "${PY[@]}" -m pytest tools/tests -q; then
         echo "    ok"
     else
         echo "    FAILED"
@@ -85,10 +92,10 @@ fi
 # molecule/vars.yml is the SSoT for the supported releases, but molecule cannot
 # include it and the OS gate restates it. Both copies are checked here rather
 # than trusted to a comment.
-if have python3 && python3 -c "import yaml" >/dev/null 2>&1; then
+if have_py yaml; then
     ran=$((ran + 1))
     echo "==> supported release matrix"
-    if python3 tools/check_release_matrix.py; then
+    if "${PY[@]}" tools/check_release_matrix.py; then
         :
     else
         failures=$((failures + 1))
