@@ -191,6 +191,11 @@ rust_governor_no_incremental: false
 # `hyperi-build-slice raise <size>` lifts the slice for one case.
 rust_build_role: auto
 
+# Set when this converge bakes an image that other hosts boot from. Both slices
+# then hold shares of the booting host's RAM, which systemd works out there, and
+# the MiB floors don't apply.
+developer_rust_image_build: false
+
 # Share of the host's RAM the whole build slice may use. High throttles and
 # reclaims, Max kills the build -- the build dies, never the host. Max is a
 # third of RAM so the desktop and its sessions keep the other two thirds.
@@ -242,6 +247,8 @@ agents_memory_high_pct: 90
 # of the host's pid limit.
 agents_cpu_weight: 25
 agents_tasks_per_cpu: 1024
+# An image takes this share of the booting host's task limit instead.
+agents_tasks_max_pct: 10
 
 # systemd-oomd drop-in: kill inside agents.slice when memory pressure stays over
 # the limit, so a thrashing slice is cut down before it stalls the desktop. Off

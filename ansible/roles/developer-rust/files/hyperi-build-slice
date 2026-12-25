@@ -5,8 +5,8 @@
     hyperi-build-slice raise 8G      # give rustbuild.slice 8 GiB until reset
     hyperi-build-slice reset         # back to the converged sizes
 
-rustbuild.slice and agents.slice share one RAM budget, sized at converge so
-their maxima never add up to more than the host has. `raise` keeps that true:
+rustbuild.slice and agents.slice share one RAM budget, sized so their
+maxima never add up to more than the host has. `raise` keeps that true:
 whatever it gives the build slice it takes from agents.slice. It refuses when
 that would leave agent sessions less than they use now plus 1 GiB.
 
@@ -15,6 +15,7 @@ reboot or `reset` restores the converged sizes, and a converge rewrites them.
 """
 
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -32,14 +33,19 @@ AGENTS_FLOOR = 2 * GIB
 BUILD_HIGH_RATIO = 7 / 8
 AGENTS_HIGH_RATIO = 9 / 10
 SIZE = re.compile(r"^(\d+(?:\.\d+)?)([KMGT]?)i?B?$", re.IGNORECASE)
+SHARE = re.compile(r"^(\d+(?:\.\d+)?)%$")
 UNITS = {"": 1, "K": 1024, "M": MIB, "G": GIB, "T": 1024 * GIB}
 
 
 def parse_size(text: str) -> int:
-    """Return a size such as 8G, 6144M or 8GiB in bytes."""
+    """Return a size such as 8G, 6144M or 60% of this host's RAM in bytes."""
+    share = SHARE.match(text.strip())
+    if share is not None:
+        ram = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+        return int(ram * float(share.group(1)) / 100)
     match = SIZE.match(text.strip())
     if match is None:
-        raise argparse.ArgumentTypeError(f"not a size: {text!r} (try 8G or 6144M)")
+        raise argparse.ArgumentTypeError(f"not a size: {text!r} (try 8G, 6144M or 60%)")
     number, unit = match.groups()
     return int(float(number) * UNITS[unit.upper()])
 

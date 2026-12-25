@@ -229,6 +229,7 @@
         state: absent
       loop:
         - /usr/local/bin/hyperi-rust-govern
+        - /usr/local/bin/hyperi-build-slice
         - "{{ user_home }}/.config/hyperi/rust-governor.conf"
       become: true
 
