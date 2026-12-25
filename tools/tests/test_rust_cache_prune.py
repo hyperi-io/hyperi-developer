@@ -99,7 +99,7 @@ build-dir = '/home/someone/.cache/pool/{workspace-path-hash}'  # trailing commen
 [target.x86_64-unknown-linux-gnu]
 linker = "/usr/bin/clang"
 rustflags = [
-    "-C", "link-arg=-fuse-ld=/usr/bin/mold",
+    "-C", "link-arg=-fuse-ld=mold",
 ]
 
 [env]

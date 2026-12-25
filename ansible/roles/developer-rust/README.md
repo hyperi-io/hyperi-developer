@@ -17,7 +17,8 @@ hyperi-rust-setup --yes      # no prompt
 
 It installs sccache, mold and clang from the system package manager, then
 writes `$CARGO_HOME/config.toml` naming only the tools it actually found, by
-absolute path. It also writes the cache caps described below.
+absolute path. mold goes in by name (`-fuse-ld=mold`), because gcc rejects a path
+there. It also writes the cache caps described below.
 
 sccache caches compiled crates, so a rebuild after `cargo clean`, a branch
 switch or a dependency bump reuses work.

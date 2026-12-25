@@ -106,6 +106,8 @@ GENERATED_LINES = frozenset({*MANAGED_PREAMBLE, CARRIED_MARKER})
 # than not configuring it at all.
 LINUX_PACKAGES = ("mold", "clang")
 MACOS_PACKAGES = ("sccache",)  # mold is ELF-only; it cannot link Mach-O.
+# -fuse-ld=mold runs ld.mold, so that is the file the mold package must provide.
+PACKAGE_COMMANDS = {"mold": "ld.mold"}
 
 # sccache is NOT in LINUX_PACKAGES: Ubuntu ships 0.13.0 against an upstream on
 # 0.17.x, and a wrapper four versions behind is what a developer hits when a
@@ -492,7 +494,9 @@ def install_packages(family: str, dry_run: bool, rep: Reporter) -> None:
     # packaged_tool, not which: a cargo-installed shadow must not make us think
     # the packaged copy is already there, or we would defer to the stale binary
     # forever and never install the one that actually gets updates.
-    missing = [p for p in packages if packaged_tool(p) is None]
+    missing = [
+        p for p in packages if packaged_tool(PACKAGE_COMMANDS.get(p, p)) is None
+    ]
 
     if not missing:
         rep.info(f"already present: {', '.join(packages)}")
@@ -595,7 +599,7 @@ def build_config(
        sccache makes every `cargo build` on the machine fail.
     2. Use absolute paths. A bare "sccache" resolves via PATH at compile time,
        so anything earlier on PATH silently becomes the wrapper for every rustc
-       invocation on the box.
+       invocation on the box. mold is the exception: gcc takes only its name.
 
     jobs is deliberately absent: cargo already defaults to the logical CPU
     count, which beats any number we could hardcode.
@@ -630,21 +634,22 @@ def build_config(
         managed += 1
 
     if family != "macos":
-        mold = resolve_tool("mold", rep)
+        mold = resolve_tool("ld.mold", rep)
         clang = resolve_tool("clang", rep)
         triple = target_triple()
         if mold and clang and triple:
+            # Cargo adds these flags to a project's own linker, and gcc takes no path here.
             lines += [
                 f"[target.{triple}]",
                 f'linker = "{clang}"',
-                f'rustflags = ["-C", "link-arg=-fuse-ld={mold}"]',
+                'rustflags = ["-C", "link-arg=-fuse-ld=mold"]',
                 "",
             ]
             managed += 1
         elif not triple:
             rep.warn("could not determine the host target triple -- skipping linker config")
         else:
-            rep.warn("mold or clang not found -- skipping linker config")
+            rep.warn("ld.mold or clang not on PATH -- skipping linker config")
 
     if carried.tables:
         lines += [CARRIED_MARKER, "", carried.tables, ""]
@@ -977,7 +982,8 @@ def _write_env_file(target: Path, block: list[str], dry_run: bool, rep: Reporter
 
 def verify(family: str, rep: Reporter) -> None:
     """Prove the tools run, not merely that they are on disk."""
-    for tool in MACOS_PACKAGES if family == "macos" else LINUX_PACKAGES:
+    for package in MACOS_PACKAGES if family == "macos" else LINUX_PACKAGES:
+        tool = PACKAGE_COMMANDS.get(package, package)
         path = resolve_tool(tool)
         if path is None:
             rep.warn(f"{tool}: not on PATH")
