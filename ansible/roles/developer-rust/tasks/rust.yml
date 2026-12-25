@@ -382,10 +382,11 @@
       {{ ansible_check_mode and ((developer_rust_confluent_clients_deb_repo | default({})) is changed
          or (developer_rust_confluent_clients_rpm_repo | default({})) is changed) }}
   block:
-    # A minimal Ubuntu ships gpgv but not gpg, which the fingerprint read needs.
-    - name: Ensure gpg is present for the fingerprint check
+    # A minimal Ubuntu has neither gpg, which the fingerprint read needs, nor
+    # python3-debian, which deb822_repository needs.
+    - name: Ensure the repository tools are present
       ansible.builtin.package:
-        name: "{{ 'gpg' if ansible_facts['distribution'] == 'Ubuntu' else 'gnupg2' }}"
+        name: "{{ ['gpg', 'python3-debian'] if ansible_facts['distribution'] == 'Ubuntu' else 'gnupg2' }}"
         state: present
 
     # Staged under a name nothing trusts and forced, so a rejected download is
