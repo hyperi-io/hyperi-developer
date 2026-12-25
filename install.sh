@@ -1,8 +1,8 @@
 #!/bin/bash
 # ============================================================================
-# install.sh - Hyperi Developer Environment Bootstrap Script
+# install.sh - HyperI Developer Environment Bootstrap Script
 # ============================================================================
-# This script bootstraps the Hyperi developer environment by:
+# This script bootstraps the HyperI developer environment by:
 # 1. Detecting the operating system
 # 2. Installing Ansible using the native package manager
 # 3. Running the Ansible playbook to configure the system
@@ -515,6 +515,12 @@ trap 'rm -rf "$TEMP_ANSIBLE_DIR"' EXIT
 
 print_info "Creating temporary Ansible environment (isolated from OS)..."
 
+# Noninteractive, or tzdata stops a minimal image to ask for a region.
+apt_install() {
+    sudo apt-get update -qq || return
+    sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"
+}
+
 # Ensure Python 3 and curl are installed (prerequisites)
 case "$OS_FAMILY" in
     fedora)
@@ -527,15 +533,13 @@ case "$OS_FAMILY" in
         ;;
     ubuntu)
         if ! command -v python3 &>/dev/null || ! command -v curl &>/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y python3 python3-pip python3-venv curl || {
+            apt_install python3 python3-pip python3-venv curl || {
                 print_error "Failed to install Python 3 or curl"
                 exit 1
             }
         elif ! python3 -c 'import ensurepip' > /dev/null 2>&1; then
             # `venv --help` succeeds without python3-venv, then venv creation fails at ensurepip.
-            sudo apt-get update -qq
-            sudo apt-get install -y python3-venv || {
+            apt_install python3-venv || {
                 print_error "Failed to install python3-venv"
                 exit 1
             }
@@ -555,12 +559,22 @@ if [[ "$OS_FAMILY" != macos ]] && ! command -v setfacl &>/dev/null; then
     if [[ "$OS_FAMILY" == fedora ]]; then
         sudo dnf install -y acl
     else
-        sudo apt-get update -qq && sudo apt-get install -y acl
+        apt_install acl
     fi || {
         print_error "Failed to install acl"
         exit 1
     }
 fi
+
+# Ansible's package modules install their own Python bindings, except in --check mode, where they fail.
+if [[ "$OS_FAMILY" == ubuntu ]] && ! /usr/bin/python3 -c 'import apt, debian' &>/dev/null; then
+    apt_install python3-apt python3-debian
+elif [[ "$OS_FAMILY" == fedora ]] && ! /usr/bin/python3 -c 'import libdnf5' &>/dev/null; then
+    sudo dnf install -y python3-libdnf5
+fi || {
+    print_error "Failed to install the Python bindings for the package manager"
+    exit 1
+}
 
 # Install latest Ansible + ansible-lint via pip, on the first Python it runs on.
 # A Python newer than ansible-core supports installs it and then fails on import.
@@ -709,11 +723,18 @@ if [[ -n "$deploy_warning_count" && "$deploy_warning_count" != "0" ]]; then
     print_warning "Scroll up to 'Report what did not install' for the list and the reason."
     print_warning "The rest of the environment is set up and usable."
 else
-    print_success "Hyperi Developer Environment installation complete!"
+    print_success "HyperI Developer Environment installation complete!"
 fi
 
 print_info ""
 print_info "Next steps:"
 print_info "1. Log out and back in for group memberships to take effect (Docker)"
-print_info "2. Verify installation: docker --version, kubectl version, python3 --version"
-print_info "3. Configure your tools (Git, AWS CLI, Azure CLI)"
+# Name only what is here, because --languages and --tags install a part.
+checks="python3 --version"
+for tool in docker cargo uv node; do
+    if PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH" command -v "$tool" &>/dev/null; then
+        checks+=", $tool --version"
+    fi
+done
+print_info "2. Verify installation: $checks"
+print_info "3. Set your Git name and email, and sign in to any cloud CLI you installed"
