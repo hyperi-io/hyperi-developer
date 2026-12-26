@@ -1,0 +1,32 @@
+---
+# headless-laptop -- a laptop used as a server, always on mains power.
+#
+# Nobody is at it to open the lid or press the power button.
+
+power_profile_summary: >-
+  never sleeps, reboots when a task stays stuck, battery driver off from the next boot
+
+power_profile_logind:
+  HandleLidSwitchExternalPower: ignore
+  HandleLidSwitch: ignore
+  HandleLidSwitchDocked: ignore
+  IdleAction: ignore
+
+power_profile_gnome:
+  sleep-inactive-ac-type: nothing
+  sleep-inactive-battery-type: nothing
+
+power_profile_mask_sleep_targets: true
+
+# The kernel looks for stuck tasks every 5 minutes, so the panic comes 5 to 10 minutes after one sticks.
+# A panic reboots after 30 seconds.
+power_profile_sysctl:
+  kernel.hung_task_timeout_secs: 300
+  kernel.hung_task_panic: 1
+  kernel.panic: 30
+
+# On some HP laptops the battery driver and the embedded controller deadlock in ACPI (kernel bug 221842).
+# Ubuntu builds the driver in, so a modprobe blacklist can't stop it.
+power_profile_kernel_args: initcall_blacklist=acpi_battery_init
+
+power_profile_macos_ac_sleep: 0

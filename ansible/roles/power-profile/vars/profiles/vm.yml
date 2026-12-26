@@ -22,4 +22,7 @@ power_profile_gnome:
 # logind has been told to leave alone, and nobody can wake it.
 power_profile_mask_sleep_targets: true
 
+power_profile_sysctl: {}
+power_profile_kernel_args: ""
+
 power_profile_macos_ac_sleep: 0

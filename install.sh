@@ -71,6 +71,8 @@ OPTIONS:
   --languages [LIST]   Language toolchains. Bare installs them all; or pass a
                        comma list, e.g. --languages rust,go
                        (rust/go/python/node/typescript/c).
+  -e KEY=VALUE         Set one role variable, repeatable
+                       (e.g. -e power_profile=vm)
   --list-apps          Print every per-app / per-group sub-tag (slack, vscode,
                        data, vpn-clients, ...) for granular --tags X selection
   --help               Show this help message
@@ -241,7 +243,7 @@ Targeted deployment:
     rdp-server        GNOME Remote Login (RDP server on port 3389)
     vm                VM guest optimisations (QEMU agent etc.)
     power-profile     Sleep/idle/lid policy. Profiles: always-on (default),
-                      vm. Select with -e power_profile=<name>
+                      vm, headless-laptop. Select with -e power_profile=<name>
 
 macOS-only:
     bash-modern       Modern Bash via Homebrew (does NOT chsh)
@@ -407,6 +409,20 @@ while [[ $# -gt 0 ]]; do
             ;;
         --users)
             TARGET_USERS="$(printf '%s' "$2" | tr ',' ' ')"
+            shift 2
+            ;;
+        -e|--extra-vars)
+            # The value is split on spaces and globbed later, so only a plain key=value is taken.
+            case "${2:-}" in
+                *[[:space:]*?[]*|=*|"") EXTRA_VAR="" ;;
+                *=*) EXTRA_VAR="$2" ;;
+                *) EXTRA_VAR="" ;;
+            esac
+            if [[ -z "$EXTRA_VAR" ]]; then
+                print_error "-e takes one key=value with no spaces. Put anything else in local-config/vars.yml"
+                exit 1
+            fi
+            append_extra_var "$EXTRA_VAR"
             shift 2
             ;;
         --list-apps)

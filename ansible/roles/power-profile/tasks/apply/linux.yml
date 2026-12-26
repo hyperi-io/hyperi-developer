@@ -46,6 +46,70 @@
     - hibernate.target
     - hybrid-sleep.target
 
+- name: Deploy the profile's kernel settings
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/90-hyperi-power-profile.conf
+    mode: '0644'
+    content: |
+      # Managed by hyperi-developer (roles/power-profile), profile: {{ power_profile }}.
+      {% for key, value in power_profile_sysctl | dictsort %}
+      {{ key }} = {{ value }}
+      {% endfor %}
+  become: true
+  when: power_profile_sysctl | length > 0
+  register: power_profile_sysctl_dropin
+
+# Every run, so one that stopped before this task is finished by the next. This file only:
+# `sysctl --system` would re-apply every drop-in on the host.
+- name: Load the profile's kernel settings
+  ansible.builtin.command:
+    argv: [sysctl, -p, /etc/sysctl.d/90-hyperi-power-profile.conf]
+  become: true
+  changed_when: power_profile_sysctl_dropin is changed
+  when: power_profile_sysctl | length > 0
+
+# The running values stay until a reboot, because the ones they replaced aren't recorded.
+- name: Remove another profile's kernel settings
+  ansible.builtin.file:
+    path: /etc/sysctl.d/90-hyperi-power-profile.conf
+    state: absent
+  become: true
+  when: power_profile_sysctl | length == 0
+
+- name: Deploy the profile's kernel arguments
+  ansible.builtin.copy:
+    dest: /etc/default/grub.d/zz-hyperi-power-profile.cfg
+    mode: '0644'
+    content: |
+      # Managed by hyperi-developer (roles/power-profile), profile: {{ power_profile }}.
+      GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT {{ power_profile_kernel_args }}"
+  become: true
+  when: power_profile_kernel_args | length > 0
+
+- name: Remove another profile's kernel arguments
+  ansible.builtin.file:
+    path: /etc/default/grub.d/zz-hyperi-power-profile.cfg
+    state: absent
+  become: true
+  when: power_profile_kernel_args | length == 0
+
+- name: Read when GRUB was last generated and its drop-ins last changed
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  become: true
+  loop: [/etc/default/grub.d, /boot/grub/grub.cfg]
+  register: power_profile_grub
+
+# By age rather than by this run's change, so a run that stopped before this task is finished by the next.
+- name: Regenerate GRUB when a drop-in is newer
+  ansible.builtin.command:
+    argv: [update-grub]
+  become: true
+  changed_when: true
+  when:
+    - power_profile_grub.results | map(attribute='stat.exists') is all
+    - power_profile_grub.results[0].stat.mtime > power_profile_grub.results[1].stat.mtime
+
 # GNOME's own idle timer sits on top of logind, so logind alone does not settle
 # it. Per-user, so it needs the desktop user's dconf rather than root's or the
 # connecting account's.
