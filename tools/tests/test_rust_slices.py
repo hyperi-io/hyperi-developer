@@ -62,16 +62,16 @@ def limits(path):
             "local",
             {},
             ("4423M", "5406M"),
-            ("2048M", "1843M", "8192"),
+            ("2048M", "2048M", "8192"),
             id="converged_small_host_hits_the_agents_floor",
         ),
         pytest.param(
             8192,
             4,
             "local",
-            {},
+            {"agents_memory_high_pct": 80},
             ("3072M", "4096M"),
-            ("2048M", "1843M", "4096"),
+            ("2048M", "1638M", "4096"),
             id="converged_tiny_host_hits_every_floor",
         ),
         pytest.param(
@@ -80,7 +80,7 @@ def limits(path):
             "target",
             {},
             ("64000M", "76800M"),
-            ("12800M", "11520M", "32768"),
+            ("12800M", "12800M", "32768"),
             id="converged_build_target",
         ),
         pytest.param(
@@ -89,7 +89,7 @@ def limits(path):
             "target",
             {"developer_rust_image_build": True},
             ("50%", "60%"),
-            ("10%", "9%", "10%"),
+            ("10%", "10%", "10%"),
             id="image_for_build_targets",
         ),
         pytest.param(
@@ -98,7 +98,7 @@ def limits(path):
             "local",
             {"developer_rust_image_build": True},
             ("27%", "33%"),
-            ("37%", "33%", "10%"),
+            ("37%", "37%", "10%"),
             id="image_for_desktops_ignores_the_floors",
         ),
         pytest.param(
@@ -107,7 +107,7 @@ def limits(path):
             "client",
             {"developer_rust_image_build": True},
             ("27%", "33%"),
-            ("37%", "33%", "10%"),
+            ("37%", "37%", "10%"),
             id="image_for_clients_takes_shares_too",
         ),
         pytest.param(
@@ -116,16 +116,20 @@ def limits(path):
             "target",
             {"developer_rust_image_build": True, "rust_governor_enabled": False},
             ("50%", "60%"),
-            ("70%", "63%", "10%"),
+            ("70%", "70%", "10%"),
             id="image_without_the_governor_leaves_builds_no_share",
         ),
         pytest.param(
             16384,
             4,
             "local",
-            {"developer_rust_image_build": True, "rust_governor_memory_max_pct": 20},
+            {
+                "developer_rust_image_build": True,
+                "rust_governor_memory_max_pct": 20,
+                "agents_memory_high_pct": 80,
+            },
             ("20%", "20%"),
-            ("50%", "45%", "10%"),
+            ("50%", "40%", "10%"),
             id="image_high_never_passes_max",
         ),
     ],
@@ -175,6 +179,33 @@ def test_parse_size(tool, text, want):
             tool.parse_size(text)
     else:
         assert tool.parse_size(text) == want
+
+
+@pytest.mark.parametrize(
+    ("agents_high", "want_high"),
+    [
+        pytest.param(40, 34, id="high_equals_max"),
+        pytest.param(20, 17, id="high_is_half_of_max"),
+        pytest.param(None, 34, id="no_high"),
+    ],
+)
+def test_raise_keeps_the_agents_high_share(tool, monkeypatch, agents_high, want_high):
+    limits_now = {
+        (tool.BUILD, "MemoryMax"): 10 * tool.GIB,
+        (tool.AGENTS, "MemoryMax"): 40 * tool.GIB,
+        (tool.AGENTS, "MemoryHigh"): agents_high and agents_high * tool.GIB,
+        (tool.AGENTS, "MemoryCurrent"): 8 * tool.GIB,
+    }
+    applied = {}
+    monkeypatch.setattr(tool, "live", lambda unit, prop: limits_now[unit, prop])
+    monkeypatch.setattr(
+        tool,
+        "apply",
+        lambda unit, high, maximum: applied.update({unit: (high, maximum)}),
+    )
+    monkeypatch.setattr(tool, "show", lambda: 0)
+    assert tool.raise_build(16 * tool.GIB) == 0
+    assert applied[tool.AGENTS] == (want_high * tool.GIB, 34 * tool.GIB)
 
 
 def test_converged_reads_a_share_from_the_unit_file(tool, tmp_path, monkeypatch):
