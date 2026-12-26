@@ -5,7 +5,9 @@
 [![Release Date](https://img.shields.io/github/release-date/hyperi-io/hyperi-developer)](https://github.com/hyperi-io/hyperi-developer/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Ubuntu%20%7C%20Fedora%20%7C%20macOS-blue)](#platform-support)
 
-Automated install of a Linux and macOS development environment, with Python tools in the base and opt-in Rust and RDP roles. Opt-in sections add HyperI's internal stack.
+**From clean Linux to Rust and Python workstation in one command**
+
+Ubuntu, Fedora or macOS. Run it again to stay current. Add remote desktop and cloud tools when you want them.
 
 Anyone - HyperI staff, contractors, or external developers - can use it as a clean generic dev base, then opt into language-specific tooling (Rust, Python, Go, C, Node, TypeScript), infrastructure-as-code tools, GUI editors, or HyperI's org-specific stack. The default install is lightweight and does not impose HyperI policies on your environment.
 
