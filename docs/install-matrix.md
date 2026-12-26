@@ -443,7 +443,7 @@ per-user credential in the deploy path of a public repo.
 
 | Role | Tag | What it does |
 |---|---|---|
-| `power-profile` | `power-profile` | Sleep, idle and lid policy. `always-on` (default) never sleeps on mains power, lid shut included, and leaves battery behaviour stock; `vm` never sleeps at all, for an unattended RDP guest. Select with `-e power_profile=<name>`. Profiles are data files under `roles/power-profile/vars/profiles/` |
+| `power-profile` | `power-profile` | Sleep, idle and lid policy. `always-on` (default) never sleeps on mains power, lid shut included, and leaves battery behaviour stock; `vm` never sleeps at all, for an unattended RDP guest; `headless-laptop` (Ubuntu) adds a reboot out of a kernel hang and drops the battery driver, for a laptop used as a server. Select with `-e power_profile=<name>`. Profiles are data files under `roles/power-profile/vars/profiles/` |
 | `rdp-server` | `rdp-server` | GNOME **Remote Login** on port 3389 -- the system-wide feature driven by `grdctl --system`, NOT the per-user Desktop Sharing on the other Settings tab. Never overwrites credentials GNOME already holds. Includes `handover-watchdog`, which restarts the daemon after a failed handover leaves it accepting connections and servicing none, and `window-fit`, a GNOME Shell extension that refits windows into the work area so a reconnect at a smaller resolution cannot strand one off-screen |
 | `vm` / `optimizer` | `vm` | VM guest optimisations (QEMU/SPICE agents) |
 

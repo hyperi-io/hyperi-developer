@@ -91,7 +91,7 @@ Setting up a build or test host with no desktop? See [docs/headless-build-host.m
 | `rdp-client` | RDP client: Remmina (Linux) / Thincast (macOS) |
 | `vpn-clients` | OpenVPN 3, WireGuard, Tunnelblick (macOS). On macOS this is the WireGuard CLI only -- install the WireGuard app from the App Store |
 | `vm` | VM guest optimisations (QEMU/SPICE agents) |
-| `power-profile` | Sleep/idle/lid policy. `always-on` (default) or `vm`, via `-e power_profile=<name>` |
+| `power-profile` | Sleep/idle/lid policy. `always-on` (default), `vm` or `headless-laptop` (Ubuntu), via `-e power_profile=<name>` |
 | `zram` | Compressed-RAM swap so cgroup memory limits throttle instead of stalling. Pairs with the Rust build governor |
 | `local-services` | Persistent local ClickHouse + Redpanda for spikes. Off unless `-e soe_local_services_enabled=true` |
 

@@ -27,6 +27,9 @@ power_profile_gnome:
 # on a machine that is only always-on while plugged in is too blunt.
 power_profile_mask_sleep_targets: false
 
+power_profile_sysctl: {}
+power_profile_kernel_args: ""
+
 # macOS: idle sleep on mains power only. Lid close is a separate path that
 # pmset cannot scope to a power source, so it is left to the role default.
 power_profile_macos_ac_sleep: 0

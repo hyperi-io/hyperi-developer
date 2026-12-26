@@ -5,6 +5,9 @@
 #   always-on   never sleep on mains power, lid shut included; stock behaviour
 #               on battery. For a repurposed laptop doing build work.
 #   vm          never sleep or suspend at all. For an unattended RDP guest.
+#   headless-laptop
+#               as vm, and reboot when a task stays stuck, with no battery
+#               driver. For a laptop used as a server. Ubuntu only.
 power_profile: always-on
 
 # macOS cannot scope lid-close sleep to a power source -- `disablesleep`
