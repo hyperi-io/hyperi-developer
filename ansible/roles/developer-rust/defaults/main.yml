@@ -238,9 +238,11 @@ agents_reserve_floor_mb: 9216
 
 # MemoryMax is RAM minus the reserve minus rustbuild.slice's MemoryMax (the
 # governor off means nothing to subtract). The floor in MiB stops a small host
-# computing a slice too small to run one session. MemoryHigh is a share of Max.
+# computing a slice too small to run one session. MemoryHigh is a share of Max,
+# all of it, because the stall between High and Max reads as memory pressure to
+# systemd-oomd, which kills a whole cgroup at a time.
 agents_memory_max_floor_mb: 2048
-agents_memory_high_pct: 90
+agents_memory_high_pct: 100
 
 # Below the desktop's 100 so sessions yield to it under contention, and a
 # process ceiling of this many tasks per vCPU so a runaway fork loop stops short

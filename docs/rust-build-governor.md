@@ -171,12 +171,12 @@ host-wide OOM:
 - Desktop reserve: the larger of 30% of RAM and 9 GiB, left unlimited.
 - `rustbuild.slice`: `MemoryMax` 33%, `MemoryHigh` 27%, as above.
 - `agents.slice`: `MemoryMax` is RAM minus the reserve minus the rust `MemoryMax`
-  (floor 2 GiB), `MemoryHigh` 90% of that, `CPUWeight` 25, `TasksMax` 1024 per
+  (floor 2 GiB), `MemoryHigh` the same, `CPUWeight` 25, `TasksMax` 1024 per
   vCPU.
 
-A 30 GB host (12 vCPU) gets a 9.1 GiB reserve, rust 10 and 8 GiB, agents 11.3
-and 10.1 GiB. A 92 GB host (32 vCPU) gets 27.6 GiB, rust 30.4 and 24.8 GiB,
-agents 34.0 and 30.6 GiB. Every input is a role default (`agents_*`), so a host
+A 30 GB host (12 vCPU) gets a 9.1 GiB reserve, rust 10 and 8 GiB, agents
+11.3 GiB. A 92 GB host (32 vCPU) gets 27.6 GiB, rust 30.4 and 24.8 GiB,
+agents 34.0 GiB. Every input is a role default (`agents_*`), so a host
 var overrides it, and `agents_slice_enabled: false` removes the slice.
 
 Two optional pieces stay off by default. `agents_oomd_enabled` adds a
