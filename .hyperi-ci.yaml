@@ -6,6 +6,10 @@
 # There is no Ansible handler, so the test stage is pointed at the real checks
 # through the `test` script (see the test section below).
 
+description:
+  headline: From clean Linux to Rust and Python workstation in one command
+  subline: Ubuntu, Fedora or macOS. Run it again to stay current. Add remote desktop and cloud tools when you want them.
+
 quality:
   # The Windows 11 SOE is PowerShell and is not currently maintained. Excluded
   # from the scanners until it is picked back up, rather than carrying findings
