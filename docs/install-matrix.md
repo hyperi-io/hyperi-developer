@@ -212,6 +212,7 @@ is the meta-role pulling them all.
 | cargo-llvm-cov + llvm-tools-preview | all | cargo / rustup |
 | protobuf-compiler | Linux | distro repo |
 | librdkafka1, librdkafka-dev (Fedora: librdkafka-devel) | Linux | vendor-repo (Confluent clients repo) |
+| unixODBC headers, PostgreSQL and MariaDB ODBC drivers | Linux | distro repo |
 | mold, clang | Linux | distro repo |
 | sccache | all | github-binary, latest each run (Tier 3) / brew |
 | cargo-sweep | all | cargo-binstall / cargo |
