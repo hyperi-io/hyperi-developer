@@ -283,6 +283,11 @@ developer_rust_uid: "{{ actual_user_uid | default(ansible_facts['user_uid']) }}"
 developer_rust_user_env:
   XDG_RUNTIME_DIR: "/run/user/{{ developer_rust_uid }}"
 
+# unixODBC and the drivers tests connect with, under each distro's names.
+developer_rust_odbc_packages:
+  Ubuntu: [unixodbc-dev, odbc-postgresql, odbc-mariadb]
+  Fedora: [unixODBC-devel, postgresql-odbc, mariadb-connector-odbc]
+
 # ---------------------------------------------------------------------------
 # librdkafka from Confluent's clients repository
 # ---------------------------------------------------------------------------

@@ -340,18 +340,22 @@
   when: ansible_facts['distribution'] == 'Fedora'
 
 # ============================================================
-# Project build dependencies (gRPC + Kafka)
+# Project build dependencies (gRPC + Kafka + ODBC)
 # ============================================================
-# Not for the cargo tools above -- these build the developer's OWN Rust
-# services: protoc for prost/tonic (gRPC codegen at build time), and the
-# librdkafka headers the rdkafka crate links against. Package repos either way,
-# so the host's normal updates keep them current.
+# For the developer's own Rust services, not the cargo tools above: protoc for
+# prost/tonic, librdkafka for rdkafka and unixODBC for odbc-api.
 
 - name: Install the protobuf compiler (Linux)
   ansible.builtin.package:
     name: protobuf-compiler
     state: present
   when: ansible_facts['distribution'] in ['Fedora', 'Ubuntu']
+
+- name: Install unixODBC and the PostgreSQL and MariaDB drivers (Linux)
+  ansible.builtin.package:
+    name: "{{ developer_rust_odbc_packages[ansible_facts['distribution']] }}"
+    state: present
+  when: ansible_facts['distribution'] in developer_rust_odbc_packages
 
 # Memcheck (via cargo-valgrind below), Cachegrind, Callgrind, DHAT and Massif,
 # with their cg_annotate, callgrind_annotate, ms_print and dh_view.html readers.
