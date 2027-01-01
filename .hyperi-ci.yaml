@@ -62,3 +62,14 @@ test:
   #
   # Stops `-- --coverage` being appended to a script that takes no flags.
   coverage: false
+
+classification: general-oss
+
+licensing:
+  moves:
+    - repo: "hyperi-io/hyperi-developer"
+      from: "unknown:1323babb9f83294580e5711082889bd4f6569e4fbb379789621e212593c1e1ff"
+      to: "Apache-2.0"
+      text: "1323babb9f83294580e5711082889bd4f6569e4fbb379789621e212593c1e1ff"
+      gives: "f8e084b307b2d5bbcfc652a79692189bf062e4e94007bebd34a3c008a059ec70"
+      date: "2026-12-31"
